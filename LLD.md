@@ -1,12 +1,26 @@
 # FrameCap LLD（低階設計）
 
-對應 `HLD.md`。取消方式以 §8 為準，取代 `plan.md` §4.3 的 `cancelAllCGImageGeneration()` 做法。程式碼是介面與關鍵邏輯，尚未編譯；標示「待驗證」者須在實機技術驗證時確認。
+對應 `HLD.md`。程式碼是介面與關鍵邏輯，尚未編譯；標示「待驗證」者須在實機技術驗證時確認。
 
 ## 1. 專案設定
 
 - Swift 6 語言模式；Default Actor Isolation = `nonisolated`，UI 型別明確標 `@MainActor`。
 - Info.plist：`NSPhotoLibraryAddUsageDescription`。
 - `PrivacyInfo.xcprivacy`：`NSPrivacyAccessedAPICategoryDiskSpace`，理由 `E174.1`。
+- 錯誤以 `os.Logger` 記錄，寫成 `\(String(describing: error), privacy: .public)`；否則內容會被遮成 `<private>`。
+
+```
+FrameCap/                      App target
+├── App/        FrameCapApp（含 RootView）、AppModel
+├── Features/
+│   ├── Picker/     VideoPickerScreen、Movie
+│   ├── Editor/     EditorScreen、EditorModel、PlayerContainerView（包 AVPlayerLayer）、RangeSlider、IntervalConfigSection
+│   ├── Capturing/  CapturingScreen
+│   └── Viewer/     ResultViewerScreen、ResultViewerModel
+├── Services/   VideoImportService、FrameExtractionService、CaptureTimes、WatermarkRenderer（含 Timecode）、PhotoLibraryStore、ImageLoader、TempFiles
+└── Models/     CaptureMode、CaptureConfig、SourceVideo、CapturedFrame、ExportState
+FrameCapTests/                 測試 target，與 FrameCap/ 同層，不可加入 App target
+```
 
 ## 2. Models
 
@@ -104,8 +118,8 @@ struct VideoImportService {
 `load` 步驟：
 
 1. `TempFiles.removeImports()`：此時沒有 session，可清掉前次取消留下的複本。
-2. `try await item.loadTransferable(type: Movie.self)`；拋錯或 `nil` → `.loadFailed`。
-3. `AVURLAsset(url:)` → `loadTracks(withMediaType: .video).first`，沒有或拋錯 → `.unusable`。
+2. `try await item.loadTransferable(type: Movie.self)`；拋錯或 `nil` → 記錄原始錯誤後拋 `.loadFailed`。
+3. `AVURLAsset(url:)` → `loadTracks(withMediaType: .video).first`，沒有或拋錯 → 記錄原始錯誤後拋 `.unusable`。
 4. 載入 `.timeRange, .nominalFrameRate, .naturalSize, .preferredTransform`。
 5. `pixelSize = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform).size`。用 `CGRect` 才會得到正的寬高；`CGSize.applying` 會讓直式影片出現負值。
 6. `start`、`end` 須有限且 `end > start`，寬高須有限且大於 0，否則 `.unusable`。
@@ -187,7 +201,7 @@ enum Route: Hashable { case editor, capturing, result }
         }
     }
 
-    func backToEditor() { path = [.editor] }   // 取消按鈕
+    func backToEditor() { path = [.editor] }   // Capturing 的取消、Result 的捨棄
     func close(savedCount: Int) { path = []; notice = "已儲存 \(savedCount) 張" }
 
     private func leave(_ old: [Route]) {
@@ -201,7 +215,7 @@ enum Route: Hashable { case editor, capturing, result }
 }
 ```
 
-- 離開畫面的唯一判斷點是 `leave`，按鈕、返回鍵、手勢都經過它。
+- 離開畫面的唯一判斷點是 `leave`，按鈕、返回鍵、手勢都經過它。它會刪檔，因此有自己的測試（§11）。
 - `await` 之後檢查 `Task.isCancelled` 與改 `path` 都在 MainActor，中間不會插入取消。
 - 正常完成時 `leave` 也會取消已結束的 Task，沒有作用。
 - 每次導航只指定一次完整的 `path`，不可拆成 `removeLast()` 加 `append()`，否則會誤觸清理。
@@ -319,14 +333,18 @@ struct PhotoLibraryStore {
                     PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil)
                 }
             }
-        } catch { throw SaveError.failed }
+        } catch {
+            Logger().error("save \(urls.count) photos: \(String(describing: error), privacy: .public)")   // 需分辨磁碟滿與圖庫限制
+            throw SaveError.failed
+        }
     }
 }
 ```
 
 - 勾選：`Set<CapturedFrame.ID>`，預設全選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／全不選」。
 - 傳入 `save` 的 URL 由 `result.frames.filter { selected.contains($0.id) }` 取得，維持時間順序。
-- 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時隱藏返回鍵並停用勾選。任何失敗都改為 `.failed(error)`，恢復操作。
+- 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時停用「捨棄」與勾選。任何失敗都改為 `.failed(error)`，恢復操作。
+- 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.backToEditor()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已儲存 n 張」。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
 - `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」。
@@ -353,5 +371,14 @@ struct PhotoLibraryStore {
 | `count(500)`；`interval(0.1)`，0...49.9 | 500 張 |
 | `count(501)`；`interval(0.1)`，0...50；`interval(0.1)`，0...1e18 | count = 501，times 為空 |
 | `Timecode(59.9996)`、`(3661.5)`、`(-0.01)`、`(.nan)`、`(1e16)` | `00:01:00.000`、`01:01:01.500`、`00:00:00.000`、`00:00:00.000`、`99:59:59.999` |
+
+單元測試（`AppModelTests`，隨 `AppModel` 一起實作）：用暫存資料夾中的假影片檔與假結果資料夾，直接設定 `session.result` 與 `path`。刪除是非同步的，預期刪除的項目最多等 1 秒。
+
+| `path` 變化 | 影片 | 結果資料夾 |
+|---|---|---|
+| Capturing → Result（完成） | 保留 | 保留 |
+| Result → Editor（捨棄） | 保留 | 刪除 |
+| Result → 空（儲存成功） | 刪除 | 刪除 |
+| Editor → 空（返回選片） | 刪除 | 無 |
 
 實機整合測試依 `plan.md` §7 步驟 2；另加：影像軌比音訊短、可變幀率影片、取消後立即重抽、最後一張完成時按取消、匯入中取消後改選另一支、抽取與儲存中嘗試滑動返回、拒絕圖庫權限。

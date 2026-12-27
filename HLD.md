@@ -34,9 +34,11 @@
 | Service | `FrameExtractionService` | 抽取、寫檔、失敗時刪除自己的輸出 | UI 狀態 |
 | Service | `WatermarkRenderer` | 在一張影像上畫時間碼 | 編碼、寫檔 |
 | Service | `PhotoLibraryStore` | 權限與單次圖庫交易 | 清暫存檔 |
+| Service | `ImageLoader` | 從檔案降採樣出縮圖與全螢幕圖 | 快取 |
+| 工具 | `TempFiles` | 建立與刪除暫存路徑 | 決定何時刪除 |
 | 純函式 | `CaptureTimes`、`Timecode` | 時間點、張數、時間碼格式 | 任何 I/O |
 
-依賴方向只有 Feature → Service → Model；Service 之間只有抽取服務呼叫浮水印。
+依賴方向只有 App／Feature → Service → Model。Service 之間只有抽取服務呼叫浮水印；`TempFiles` 由 `AppModel`、匯入與抽取服務使用。
 
 ## 4. 主流程
 
@@ -44,12 +46,12 @@
 Picker ──匯入成功──▶ Editor ──開始──▶ Capturing ──完成（取代自己）──▶ Result
   ▲                    ▲                  │                              │
   │                    ├── 取消／失敗 ─────┘                              │
-  │                    └── 返回（丟棄抽取結果）──────────────────────────┤
+  │                    └── 捨棄（需確認）────────────────────────────────┤
   └── 儲存成功 ──────────────────────────────────────────────────────────┘
 ```
 
-- Capturing 不留在導航堆疊，所以從 Result 返回一定回到 Editor。
-- Capturing 與儲存期間隱藏返回鍵（連帶停用滑動返回，待實機驗證）。
+- Capturing 不留在導航堆疊，所以離開 Result 一定回到 Editor 或 Picker。
+- Capturing 與 Result 隱藏返回鍵（連帶停用滑動返回，待實機驗證）。離開 Result 須按「捨棄」並確認，避免誤滑刪掉整批結果。
 - 取消立即回 Editor；舊任務處理完手上那一張後自行刪除輸出，不再影響畫面。
 - 空間不足在 Editor 就提示，不進入 Capturing。
 
@@ -82,6 +84,8 @@ Picker ──匯入成功──▶ Editor ──開始──▶ Capturing ──
 | 匯入失敗 | 留在 Picker；「載入失敗」與「檔案無法使用」分開提示 |
 | 圖庫儲存失敗 | 交易整批不成立，保留檔案，可重試 |
 | App 被系統終止 | 不續傳，下次啟動從 Picker 開始 |
+
+轉成使用者看得懂的錯誤之前，一律先把原始錯誤寫入 log。
 
 ## 8. 關鍵決策
 
