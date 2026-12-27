@@ -1,0 +1,13 @@
+import Foundation
+
+struct CapturedFrame: Identifiable, Sendable {
+    let id: UUID
+    let url: URL
+    let seconds: Double
+}
+
+struct ExtractionResult: Sendable {
+    let directory: URL
+    let frames: [CapturedFrame]
+    let failedCount: Int
+}
