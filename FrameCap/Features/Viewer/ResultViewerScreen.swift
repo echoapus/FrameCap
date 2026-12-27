@@ -1,0 +1,322 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+struct ResultViewerScreen: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.openURL) private var openURL
+    @State private var model: ResultViewerModel
+    @State private var gridWidth: CGFloat = 0
+
+    init(result: ExtractionResult) {
+        _model = State(initialValue: ResultViewerModel(result: result))
+    }
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+
+    private var cellMaxPixel: Int {
+        let cellWidth = gridWidth > 0 ? (gridWidth - 4) / 3 : 130
+        return max(Int((cellWidth * displayScale).rounded()), 1)
+    }
+
+    private var activeSaveError: SaveError? {
+        if case .failed(let error) = model.exportState { return error }
+        return nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if model.result.failedCount > 0 {
+                Text("成功 \(model.result.frames.count)、失敗 \(model.result.failedCount)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(.quaternary.opacity(0.4))
+            }
+
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 2) {
+                    ForEach(model.result.frames) { frame in
+                        FrameThumbnailCell(
+                            frame: frame,
+                            isSelected: model.selected.contains(frame.id),
+                            isSaving: model.isSaving,
+                            maxPixel: cellMaxPixel,
+                            imageLoader: model.imageLoader,
+                            onTap: { model.activeFrameID = frame.id },
+                            onToggleSelect: { model.toggle(frame.id) }
+                        )
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+        }
+        .navigationTitle("已選 \(model.selectedCount) / \(model.result.frames.count)")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("捨棄", role: .destructive) {
+                    model.showDiscardConfirm = true
+                }
+                .disabled(model.isSaving)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(model.isAllSelected ? "全不選" : "全選") {
+                    model.toggleSelectAll()
+                }
+                .disabled(model.isSaving)
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Spacer()
+                Button {
+                    model.save(app: app)
+                } label: {
+                    if model.isSaving {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("正在儲存…")
+                        }
+                    } else {
+                        Text("儲存 (\(model.selectedCount))")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.selectedCount == 0 || model.isSaving)
+                Spacer()
+            }
+        }
+        .confirmationDialog(
+            "確定要捨棄這次抽取的畫格嗎？",
+            isPresented: $model.showDiscardConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("捨棄", role: .destructive) {
+                app.discardResult()
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { model.activeFrameID != nil },
+                set: { if !$0 { model.activeFrameID = nil } }
+            )
+        ) {
+            FullScreenPagerView(model: model, initialID: model.activeFrameID)
+        }
+        .alert(
+            saveErrorTitle(activeSaveError),
+            isPresented: Binding(
+                get: { activeSaveError != nil },
+                set: { if !$0 { model.clearSaveError() } }
+            ),
+            presenting: activeSaveError
+        ) { error in
+            if error == .denied {
+                Button("前往設定") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } else {
+                Button("確定", role: .cancel) {}
+            }
+        } message: { error in
+            Text(saveErrorMessage(error))
+        }
+    }
+
+    private func saveErrorTitle(_ error: SaveError?) -> String {
+        switch error {
+        case .denied: "沒有圖庫權限"
+        case .restricted: "無法存取圖庫"
+        case .failed, .none: "儲存失敗"
+        }
+    }
+
+    private func saveErrorMessage(_ error: SaveError) -> String {
+        switch error {
+        case .denied:
+            "需要「照片」加入權限才能儲存圖片，請前往「設定」開啟權限。"
+        case .restricted:
+            "此裝置限制存取「照片」，無法儲存圖片。"
+        case .failed:
+            "儲存失敗，請確認儲存空間足夠後再試。"
+        }
+    }
+}
+
+@MainActor
+private struct FrameThumbnailCell: View {
+    let frame: CapturedFrame
+    let isSelected: Bool
+    let isSaving: Bool
+    let maxPixel: Int
+    let imageLoader: ImageLoader
+    let onTap: () -> Void
+    let onToggleSelect: () -> Void
+
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.secondary.opacity(0.15)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let image {
+                        Image(decorative: image, scale: 1, orientation: .up)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .clipped()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
+
+            Button(action: onToggleSelect) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.white)
+                    .background(
+                        Circle()
+                            .fill(isSelected ? Color.white : Color.black.opacity(0.35))
+                            .padding(2)
+                    )
+                    .padding(6)
+            }
+            .disabled(isSaving)
+            .accessibilityLabel(isSelected ? "已勾選畫格" : "未勾選畫格")
+        }
+        .task(id: maxPixel) {
+            let loaded = await imageLoader.load(frame.url, maxPixel: maxPixel)
+            if !Task.isCancelled {
+                image = loaded
+            }
+        }
+        .onDisappear {
+            image = nil
+        }
+    }
+}
+
+@MainActor
+private struct FullScreenPagerView: View {
+    let model: ResultViewerModel
+    @Environment(\.displayScale) private var displayScale
+    @State private var currentID: CapturedFrame.ID?
+    @State private var longEdge: CGFloat = 0
+
+    init(model: ResultViewerModel, initialID: CapturedFrame.ID?) {
+        self.model = model
+        _currentID = State(initialValue: initialID)
+    }
+
+    private var currentIndex: Int? {
+        guard let currentID else { return nil }
+        return model.result.frames.firstIndex { $0.id == currentID }
+    }
+
+    private var maxPixel: Int {
+        let points = longEdge > 0 ? longEdge : 844
+        return max(Int((points * displayScale).rounded()), 1)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                        let shouldLoad = currentIndex.map { abs($0 - index) <= 1 } ?? false
+                        FullScreenPageCell(
+                            frame: frame,
+                            shouldLoad: shouldLoad,
+                            maxPixel: maxPixel,
+                            imageLoader: model.imageLoader
+                        )
+                        .containerRelativeFrame(.horizontal)
+                        .id(frame.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $currentID)
+            .ignoresSafeArea()
+
+            HStack {
+                Button {
+                    model.activeFrameID = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white, .black.opacity(0.5))
+                }
+                .accessibilityLabel("關閉")
+
+                Spacer()
+
+                if let currentIndex {
+                    Text("\(currentIndex + 1) / \(model.result.frames.count)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(.black.opacity(0.5), in: Capsule())
+                }
+
+                Spacer()
+
+                if let currentID {
+                    let isSelected = model.selected.contains(currentID)
+                    Button {
+                        model.toggle(currentID)
+                    } label: {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.white)
+                    }
+                    .disabled(model.isSaving)
+                    .accessibilityLabel(isSelected ? "取消勾選" : "勾選")
+                }
+            }
+            .padding()
+        }
+        .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
+    }
+}
+
+@MainActor
+private struct FullScreenPageCell: View {
+    let frame: CapturedFrame
+    let shouldLoad: Bool
+    let maxPixel: Int
+    let imageLoader: ImageLoader
+
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(decorative: image, scale: 1, orientation: .up)
+                    .resizable()
+                    .scaledToFit()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: shouldLoad) {
+            guard shouldLoad else {
+                image = nil
+                return
+            }
+            let loaded = await imageLoader.load(frame.url, maxPixel: maxPixel)
+            if !Task.isCancelled {
+                image = loaded
+            }
+        }
+    }
+}
