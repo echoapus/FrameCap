@@ -291,6 +291,8 @@ private struct FullScreenPagerView: View {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                             .font(.title2)
                             .foregroundStyle(isSelected ? Color.accentColor : Color.white)
+                            .padding(6)
+                            .background(.black.opacity(0.6), in: Circle())
                     }
                     .disabled(model.isSaving || scrolling)
                     .accessibilityLabel(isSelected ? "取消勾選" : "勾選")

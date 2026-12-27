@@ -105,10 +105,10 @@ struct IntervalConfigSection: View {
                     Stepper("間隔秒數", value: Binding(
                         get: { seconds },
                         set: { newValue in
-                            let rounded = (newValue * 10).rounded() / 10
-                            let value = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : rounded
+                            let raw = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : newValue
+                            let value = (raw * 1_000_000).rounded() / 1_000_000
                             config.mode = .interval(value)
-                            intervalText = String(format: "%.1f", value)
+                            intervalText = String(value)
                         }
                     ), in: CaptureTimes.minInterval...3600, step: 0.1)
                     .labelsHidden()

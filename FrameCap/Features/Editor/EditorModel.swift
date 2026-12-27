@@ -16,6 +16,7 @@ final class EditorModel {
     private var failedObserver: NSObjectProtocol?
     private(set) var isSeeking = false
     private var pendingSeekTime: Double?
+    private var needsInitialSeek = true
 
     init(video: SourceVideo) {
         self.videoURL = video.url
@@ -23,6 +24,13 @@ final class EditorModel {
     }
 
     func startObserving() {
+        if needsInitialSeek {
+            needsInitialSeek = false
+            if playhead > 0 {
+                // 影片可能尚未就緒，不用完成回呼，也不佔用 isSeeking
+                player.seek(to: CMTime(seconds: playhead, preferredTimescale: 90_000), toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+        }
         if timeObserver == nil {
             let interval = CMTime(seconds: 1.0 / 30.0, preferredTimescale: 600)
             timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
