@@ -268,6 +268,7 @@ enum Route: Hashable { case editor, capturing, result }
 - 拖把手：暫停播放，並以 `toleranceBefore/After: .zero` seek 到該把手位置，預覽才會與抽出的畫格一致。seek 進行中只記下最新目標，完成後若目標已變再送一次。
 - 首次進入時以不帶回呼的 seek 移到影片起點（影像軌可能晚於音訊開始）。
 - 按播放：播放器實際位置（`currentTime()`）不在區間內或已到終點時，從起點開始。以 `playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)` 限制終點；收到 `AVPlayerItem.didPlayToEndTimeNotification`（`object: playerItem`）時設 `isPlaying = false`。另監聽 `AVPlayer.rateDidChangeNotification`（例如拔除耳機）與 `failedToPlayToEndTimeNotification`，讓 `isPlaying` 與播放器一致。起訖點重合時停用播放。
+- KVO 監聽 `playerItem.status`；`.failed` 時預覽區顯示「無法預覽影片」並停用播放，仍可抽取。
 - periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；只在播放中且沒有拖曳或 seek 時更新，避免播放頭跳回舊位置。
 - time observer 與播放結束通知（同樣 `queue: .main`）在 `onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
 - 按開始：先暫停播放器 → 空間不足則在 Editor 提示並停止 → `app.startCapture()`。

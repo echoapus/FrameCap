@@ -65,7 +65,7 @@ struct IntervalConfigSection: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
                         .onChange(of: countText) { _, newValue in
-                            if let parsed = Int(newValue) {
+                            if let parsed = Int(halfwidth(newValue)) {
                                 config.mode = .count(parsed)
                             } else {
                                 config.mode = .count(0)
@@ -92,7 +92,7 @@ struct IntervalConfigSection: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
                         .onChange(of: intervalText) { _, newValue in
-                            let text = newValue.replacingOccurrences(
+                            let text = halfwidth(newValue).replacingOccurrences(
                                 of: Locale.current.decimalSeparator ?? ".",
                                 with: "."
                             )
@@ -106,7 +106,7 @@ struct IntervalConfigSection: View {
                         get: { seconds },
                         set: { newValue in
                             let raw = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : newValue
-                            let value = (raw * 1_000_000).rounded() / 1_000_000
+                            let value = (raw * 1e9).rounded() / 1e9
                             config.mode = .interval(value)
                             intervalText = String(value)
                         }
@@ -121,6 +121,11 @@ struct IntervalConfigSection: View {
 
             Toggle("時間戳浮水印", isOn: $config.watermark)
         }
+    }
+
+    /// 貼上的全形數字（１２）轉成半形，否則無法解析。
+    private func halfwidth(_ text: String) -> String {
+        text.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? text
     }
 
     private var statusText: Text {

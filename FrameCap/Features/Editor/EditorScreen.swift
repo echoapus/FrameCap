@@ -32,6 +32,12 @@ struct EditorScreen: View {
                 PlayerContainerView(player: model.player)
                     .aspectRatio(aspectRatio, contentMode: .fit)
                     .frame(maxHeight: 340)
+                    .overlay {
+                        if model.previewFailed {
+                            Text("無法預覽影片")
+                                .foregroundStyle(.white)
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(spacing: 8) {
@@ -47,12 +53,13 @@ struct EditorScreen: View {
                             session.config.range.lowerBound >= session.config.range.upperBound
                             || (model.isSeeking && !model.isPlaying)
                             || model.isDragging
+                            || model.previewFailed
                         )
                         .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
 
                         Spacer()
 
-                        Text("\(formatTime(session.config.range.lowerBound)) – \(formatTime(session.config.range.upperBound))")
+                        Text("\(Timecode.string(session.config.range.lowerBound)) – \(Timecode.string(session.config.range.upperBound))")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -106,19 +113,5 @@ struct EditorScreen: View {
             return
         }
         app.startCapture()
-    }
-
-    private func formatTime(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "00:00.0" }
-        guard let totalTenths = Int(exactly: (seconds * 10).rounded()) else { return "--:--.-" }
-        let tenths = totalTenths % 10
-        let totalSeconds = totalTenths / 10
-        let secs = totalSeconds % 60
-        let mins = (totalSeconds / 60) % 60
-        let hours = totalSeconds / 3600
-        if hours > 0 {
-            return String(format: "%ld:%02ld:%02ld.%ld", hours, mins, secs, tenths)
-        }
-        return String(format: "%02ld:%02ld.%ld", mins, secs, tenths)
     }
 }

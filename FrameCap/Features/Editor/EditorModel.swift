@@ -8,12 +8,14 @@ final class EditorModel {
     @ObservationIgnored lazy var player = AVPlayer(playerItem: playerItem)
     private(set) var playhead: Double
     private(set) var isPlaying = false
+    private(set) var previewFailed = false
     var isDragging = false
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var rateObserver: NSObjectProtocol?
     private var failedObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
     private(set) var isSeeking = false
     private var pendingSeekTime: Double?
     private var needsInitialSeek = true
@@ -24,6 +26,16 @@ final class EditorModel {
     }
 
     func startObserving() {
+        if statusObserver == nil {
+            // KVO 可能在任意執行緒觸發
+            statusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+                guard item.status == .failed else { return }
+                Task { @MainActor [weak self] in
+                    self?.previewFailed = true
+                    self?.pause()
+                }
+            }
+        }
         if needsInitialSeek {
             needsInitialSeek = false
             if playhead > 0 {
@@ -84,6 +96,7 @@ final class EditorModel {
     func stopObserving() {
         pause()
         isDragging = false
+        statusObserver = nil
         if let observer = timeObserver {
             player.removeTimeObserver(observer)
             timeObserver = nil
