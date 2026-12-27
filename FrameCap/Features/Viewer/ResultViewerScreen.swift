@@ -90,7 +90,7 @@ struct ResultViewerScreen: View {
             .disabled(model.selectedCount == 0 || model.isSaving)
         }
         .confirmationDialog(
-            "確定要捨棄這次抽取的畫格嗎？",
+            "確定要捨棄這次擷取的畫格嗎？",
             isPresented: $model.showDiscardConfirm,
             titleVisibility: .visible
         ) {

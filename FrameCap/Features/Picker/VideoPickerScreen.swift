@@ -21,7 +21,7 @@ struct VideoPickerScreen: View {
                     VStack(spacing: 10) {
                         Text("從影片擷取畫格")
                             .font(.largeTitle.bold())
-                        Text("選一段區間，一次最多 \(CaptureTimes.maxCount) 張，挑好再存到「照片」")
+                        Text("選一段區間，一次最多 \(CaptureTimes.maxCount) 張\n挑好再存到「照片」")
                             .font(.body)
                             .foregroundStyle(.secondary)
                     }

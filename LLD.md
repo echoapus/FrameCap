@@ -260,6 +260,13 @@ enum Route: Hashable { case editor, capturing, result }
 - 每次導航只指定一次完整的 `path`，不可拆成 `removeLast()` 加 `append()`，否則會誤觸清理。
 - `session` 與 `result` 離開後不設 `nil`，避免返回動畫中畫面變空白；下次 `open` 會取代。
 
+## 6.1 外觀
+
+- 固定深色，強調色為黃色（`AccentColor`）；黃底一律配黑字。圖示在 `Assets.xcassets/AppIcon`，含深色與單色版本。
+- `App/Style.swift` 集中外觀差異：iOS 26 用 `glassEffect`／`.glassProminent`，iOS 18 用 `.ultraThinMaterial`／`.borderedProminent`。
+- 每個畫面的主要操作用 `bottomAction` 固定在底部。
+- CI 用現場產生的 4K 影片擷取 500 張，並截取每個畫面（artifact `screenshots`）。
+
 ## 7. Editor
 
 `EditorModel`（`@MainActor @Observable`）：`player`、`playhead`、`isPlaying`、`isDragging`。

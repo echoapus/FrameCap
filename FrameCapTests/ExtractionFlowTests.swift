@@ -9,7 +9,7 @@ final class ExtractionFlowTests: XCTestCase {
     func testExtractsFramesFromRealVideo() async throws {
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: url) }
-        let size = CGSize(width: 1280, height: 720)
+        let size = CGSize(width: 3840, height: 2160)
         try await makeVideo(at: url, size: size, frames: 90)
 
         let app = AppModel()
@@ -19,16 +19,16 @@ final class ExtractionFlowTests: XCTestCase {
         app.open(SourceVideo(url: url, start: 0, lastFrame: 89.0 / 30, pixelSize: size))
         try await screenshot("2-editor")
 
-        app.session?.config.mode = .count(300)
+        app.session?.config.mode = .count(500)
         app.session?.config.watermark = true
         app.startCapture()
-        try await screenshot("3-capturing", settle: .milliseconds(700))
-        for _ in 0..<1200 where app.path.last == .capturing {
+        try await screenshot("3-capturing", settle: .seconds(1))
+        for _ in 0..<3000 where app.path.last == .capturing {
             try await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertNil(app.notice)
         let result = try XCTUnwrap(app.session?.result)
-        XCTAssertEqual(result.frames.count, 300)
+        XCTAssertEqual(result.frames.count, 500)
         XCTAssertEqual(result.failedCount, 0)
         XCTAssertEqual(try XCTUnwrap(result.frames.last).seconds, 89.0 / 30, accuracy: 0.001)
 
@@ -42,6 +42,9 @@ final class ExtractionFlowTests: XCTestCase {
         app.discardResult()
         await app.cleanup?.value
         XCTAssertFalse(FileManager.default.fileExists(atPath: result.directory.path))
+        XCTAssertEqual(app.path, [.editor])
+        show(RootView().environment(app).dynamicTypeSize(.accessibility3))
+        try await screenshot("6-editor-large-text")
     }
 
     @MainActor
@@ -90,7 +93,7 @@ final class ExtractionFlowTests: XCTestCase {
             context.setFillColor(UIColor(hue: 0.52 + progress * 0.4, saturation: 0.55, brightness: 0.75, alpha: 1).cgColor)
             context.fill(CGRect(origin: .zero, size: size))
             context.setFillColor(UIColor.white.cgColor)
-            context.fillEllipse(in: CGRect(x: progress * (size.width - 260), y: 230, width: 260, height: 260))
+            context.fillEllipse(in: CGRect(x: progress * (size.width - 800), y: 680, width: 800, height: 800))
             CVPixelBufferUnlockBaseAddress(buffer, [])
             XCTAssertTrue(adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)))
         }

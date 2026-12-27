@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 黃底按鈕用黑字；停用時改用次要色，避免黑字落在灰底上。
+/// 黃底按鈕用黑字；停用時改用白字，疊在畫格上仍看得清楚。
 struct PrimaryLabel: View {
     let title: String
     @Environment(\.isEnabled) private var isEnabled
@@ -8,7 +8,7 @@ struct PrimaryLabel: View {
     var body: some View {
         Text(title)
             .font(.headline)
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.black) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isEnabled ? .black : .white.opacity(0.85))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
     }

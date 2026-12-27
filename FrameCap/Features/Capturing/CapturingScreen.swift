@@ -35,10 +35,10 @@ struct CapturingScreen: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("已處理 \(app.done) 張，共 \(app.total) 張")
 
-                Text("正在抽取畫格…")
+                Text("正在擷取畫格…")
                     .font(.headline)
 
-                Text("取消會捨棄已抽取的畫格")
+                Text("取消會捨棄已擷取的畫格")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -57,7 +57,7 @@ struct CapturingScreen: View {
             }
             .secondaryButton()
         }
-        .navigationTitle("抽取中")
+        .navigationTitle("擷取中")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
     }
