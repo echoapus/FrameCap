@@ -19,7 +19,7 @@ struct IntervalConfigSection: View {
             _intervalText = State(initialValue: "1.0")
         case .interval(let seconds):
             _countText = State(initialValue: "10")
-            _intervalText = State(initialValue: String(format: "%.1f", seconds))
+            _intervalText = State(initialValue: String(seconds))
         }
     }
 
