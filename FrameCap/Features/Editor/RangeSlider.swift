@@ -171,7 +171,7 @@ struct RangeSlider: View {
             .frame(width: handleWidth, height: height)
             .overlay {
                 Image(systemName: systemName)
-                    .font(.caption.bold())
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.black)
             }
     }

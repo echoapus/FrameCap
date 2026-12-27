@@ -91,17 +91,15 @@ struct EditorScreen: View {
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
-        .bottomAction {
-            // 橫向時鍵盤只留下很少空間，輸入時先收起按鈕
-            if !(isEditing && verticalSizeClass == .compact) {
-                Button {
-                    startCapture()
-                } label: {
-                    PrimaryLabel(title: "開始擷取")
-                }
-                .primaryButton()
-                .disabled(!canStart)
+        // 橫向時鍵盤只留下很少空間，輸入時先收起按鈕
+        .bottomAction(isVisible: !(isEditing && verticalSizeClass == .compact)) {
+            Button {
+                startCapture()
+            } label: {
+                PrimaryLabel(title: "開始擷取")
             }
+            .primaryButton()
+            .disabled(!canStart)
         }
         .navigationTitle("設定區間")
         .navigationBarTitleDisplayMode(.inline)

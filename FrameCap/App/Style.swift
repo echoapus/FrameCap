@@ -43,16 +43,18 @@ extension View {
     }
 
     /// 主要操作固定在畫面底部，單手按得到。
-    func bottomAction(@ViewBuilder _ action: () -> some View) -> some View {
+    func bottomAction(isVisible: Bool = true, @ViewBuilder _ action: () -> some View) -> some View {
         safeAreaInset(edge: .bottom) {
-            action()
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background {
-                    LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                }
+            if isVisible {
+                action()
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background {
+                        LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea()
+                            .allowsHitTesting(false)
+                    }
+            }
         }
     }
 }
