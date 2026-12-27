@@ -9,11 +9,11 @@ enum CaptureTimes {
         switch mode {
         case .count(let n):
             guard n >= 1 else { return 0 }
-            return length == 0 ? 1 : n
+            return length == 0 && n <= maxCount ? 1 : n
         case .interval(let seconds):
             guard seconds.isFinite, seconds >= minInterval else { return 0 }
-            // 1e-6：避免 0.3 / 0.1 因浮點誤差少一張。
-            let steps = (length / seconds + 1e-6).rounded(.down)
+            // 1e-9：避免 0.3 / 0.1 因浮點誤差少一張，又不會把未滿的間隔算進去。
+            let steps = (length / seconds + 1e-9).rounded(.down)
             // 先夾限再轉 Int：損毀影片的極大片長會讓 Int(_:) 當掉。
             return Int(min(steps, Double(maxCount))) + 1
         }
@@ -23,11 +23,14 @@ enum CaptureTimes {
     static func times(_ mode: CaptureMode, in range: ClosedRange<Double>) -> [Double] {
         let n = count(mode, in: range)
         guard (1...maxCount).contains(n) else { return [] }
-        let step: Double
         switch mode {
-        case .count: step = (range.upperBound - range.lowerBound) / Double(max(n - 1, 1))
-        case .interval(let seconds): step = seconds
+        case .count:
+            guard n > 1 else { return [range.lowerBound] }
+            let step = (range.upperBound - range.lowerBound) / Double(n - 1)
+            // 最後一張直接用終點：49 * (1 / 49) 這類運算會略小於 1。
+            return (0..<n - 1).map { range.lowerBound + Double($0) * step } + [range.upperBound]
+        case .interval(let seconds):
+            return (0..<n).map { min(range.lowerBound + Double($0) * seconds, range.upperBound) }
         }
-        return (0..<n).map { min(range.lowerBound + Double($0) * step, range.upperBound) }
     }
 }

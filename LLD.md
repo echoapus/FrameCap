@@ -4,10 +4,17 @@
 
 ## 1. 專案設定
 
-- Swift 6 語言模式；Default Actor Isolation = `nonisolated`，UI 型別明確標 `@MainActor`。
+- Xcode 26 以上（`@concurrent` 需要 Swift 6.2）、Swift 6 語言模式；Default Actor Isolation = `nonisolated`，UI 型別明確標 `@MainActor`。
 - Info.plist：`NSPhotoLibraryAddUsageDescription`。
 - `PrivacyInfo.xcprivacy`：`NSPrivacyAccessedAPICategoryDiskSpace`，理由 `E174.1`。
-- 錯誤以 `os.Logger` 記錄，寫成 `\(String(describing: error), privacy: .public)`；否則內容會被遮成 `<private>`。
+- 錯誤一律用 `log(_:_:)` 記錄。代碼公開才能從裝置紀錄分辨原因；細節可能含檔案路徑，設為私密：
+
+```swift
+func log(_ stage: String, _ error: any Error) {
+    let e = error as NSError
+    Logger().error("\(stage, privacy: .public) \(e.domain, privacy: .public) \(e.code, privacy: .public) \(String(describing: error), privacy: .private)")
+}
+```
 
 ```
 FrameCap/                      App target
@@ -62,31 +69,36 @@ enum CaptureTimes {
     static let maxCount = 500
     static let minInterval = 0.1
 
-    /// 0 代表設定無效；大於 maxCount 代表超過上限（間隔模式最多回傳 maxCount + 1）。
-    static func count(_ mode: CaptureMode, in r: ClosedRange<Double>) -> Int {
-        let length = r.upperBound - r.lowerBound
+    /// 0 代表設定無效；大於 `maxCount` 代表超過上限（間隔模式最多回傳 `maxCount + 1`）。
+    static func count(_ mode: CaptureMode, in range: ClosedRange<Double>) -> Int {
+        let length = range.upperBound - range.lowerBound
         guard length.isFinite else { return 0 }
         switch mode {
         case .count(let n):
             guard n >= 1 else { return 0 }
-            return length == 0 ? 1 : n
-        case .interval(let s):
-            guard s.isFinite, s >= minInterval else { return 0 }
-            // 先夾限再轉 Int：損毀影片的極大片長會讓 Int(_:) 當掉
-            return Int(min((length / s + 1e-6).rounded(.down), Double(maxCount))) + 1
+            return length == 0 && n <= maxCount ? 1 : n
+        case .interval(let seconds):
+            guard seconds.isFinite, seconds >= minInterval else { return 0 }
+            // 1e-9：避免 0.3 / 0.1 因浮點誤差少一張，又不會把未滿的間隔算進去。
+            let steps = (length / seconds + 1e-9).rounded(.down)
+            // 先夾限再轉 Int：損毀影片的極大片長會讓 Int(_:) 當掉。
+            return Int(min(steps, Double(maxCount))) + 1
         }
     }
 
     /// 設定無效或超過上限時回傳空陣列。
-    static func times(_ mode: CaptureMode, in r: ClosedRange<Double>) -> [Double] {
-        let n = count(mode, in: r)
+    static func times(_ mode: CaptureMode, in range: ClosedRange<Double>) -> [Double] {
+        let n = count(mode, in: range)
         guard (1...maxCount).contains(n) else { return [] }
-        let step: Double
         switch mode {
-        case .count: step = (r.upperBound - r.lowerBound) / Double(max(n - 1, 1))
-        case .interval(let s): step = s
+        case .count:
+            guard n > 1 else { return [range.lowerBound] }
+            let step = (range.upperBound - range.lowerBound) / Double(n - 1)
+            // 最後一張直接用終點：49 * (1 / 49) 這類運算會略小於 1。
+            return (0..<n - 1).map { range.lowerBound + Double($0) * step } + [range.upperBound]
+        case .interval(let seconds):
+            return (0..<n).map { min(range.lowerBound + Double($0) * seconds, range.upperBound) }
         }
-        return (0..<n).map { min(r.lowerBound + Double($0) * step, r.upperBound) }
     }
 }
 ```
@@ -117,14 +129,14 @@ struct VideoImportService {
 
 `load` 步驟：
 
-1. `TempFiles.removeImports()`：此時沒有 session，可清掉前次取消留下的複本。
+1. `try Task.checkCancellation()`。不清整個 `tmp/import`：晚到的舊任務會刪掉新影片。
 2. `try await item.loadTransferable(type: Movie.self)`；拋錯或 `nil` → 記錄原始錯誤後拋 `.loadFailed`。
 3. `AVURLAsset(url:)` → `loadTracks(withMediaType: .video).first`，沒有或拋錯 → 記錄原始錯誤後拋 `.unusable`。
 4. 載入 `.timeRange, .nominalFrameRate, .naturalSize, .preferredTransform`。
 5. `pixelSize = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform).size`。用 `CGRect` 才會得到正的寬高；`CGSize.applying` 會讓直式影片出現負值。
 6. `start`、`end` 須有限且 `end > start`，寬高須有限且大於 0，否則 `.unusable`。
 7. `fps = 有限且 > 0 ? nominalFrameRate : 30`；`lastFrame = max(start, end − 1/fps)`。
-8. 步驟 3 之後任何失敗或 `Task.isCancelled`，刪除複本再拋出。
+8. 取得複本之後任何失敗或 `Task.isCancelled`，只刪除自己的複本再拋出。
 
 Picker：
 
@@ -150,7 +162,6 @@ enum TempFiles {
     static func newImportURL(ext: String) throws -> URL   // 需要時建立資料夾；ext 為空時用 mov
     static func newRunDirectory() throws -> URL
     static func remove(_ url: URL)                        // 失敗只記 log
-    static func removeImports()                           // 只刪 tmp/import
     static func removeAll()                               // 只刪 tmp/import 與 tmp/session；僅在 App 啟動時呼叫
 }
 ```
@@ -164,14 +175,20 @@ enum Route: Hashable { case editor, capturing, result }
     let video: SourceVideo
     var config: CaptureConfig        // Editor 直接編輯
     var result: ExtractionResult?
+
+    init(_ video: SourceVideo) {
+        self.video = video
+        config = CaptureConfig(range: video.start...video.lastFrame)
+    }
 }
 
 @MainActor @Observable final class AppModel {
     private(set) var session: Session?
     private(set) var done = 0
     private(set) var total = 0
-    var notice: String?              // RootView 的 .alert：抽取失敗、已儲存 n 張
+    var notice: String?              // 抽取失敗、已儲存 n 張
     private var captureTask: Task<Void, Never>?
+    private(set) var cleanup: Task<Void, Never>?   // 測試用來等刪除完成
     var path: [Route] = [] { didSet { leave(oldValue) } }
 
     func open(_ video: SourceVideo) {
@@ -185,12 +202,15 @@ enum Route: Hashable { case editor, capturing, result }
         done = 0
         total = CaptureTimes.count(config.mode, in: config.range)
         path = [.editor, .capturing]
+        let previous = captureTask
         captureTask = Task {
+            await previous?.value                  // 等舊任務放掉手上那一張，記憶體才不會疊加
+            if Task.isCancelled { return }
             do {
                 let r = try await FrameExtractionService().extract(video, config) { done in
                     if !Task.isCancelled { self.done = done }
                 }
-                if Task.isCancelled { TempFiles.remove(r.directory); return }
+                if Task.isCancelled { discard([r.directory]); return }
                 session.result = r
                 path = [.editor, .result]
             } catch {
@@ -201,21 +221,36 @@ enum Route: Hashable { case editor, capturing, result }
         }
     }
 
-    func backToEditor() { path = [.editor] }   // Capturing 的取消、Result 的捨棄
+    // 分開並檢查目前畫面：完成瞬間晚到的「取消」不可刪掉剛完成的結果
+    func cancelCapture() { if path.last == .capturing { path = [.editor] } }
+    func discardResult() { if path.last == .result { path = [.editor] } }
+
+    /// NavigationStack 的 path binding 只透過這裡寫入（系統返回鍵與手勢）。
+    func systemNavigated(to new: [Route]) { if path.last != .result { path = new } }
+
     func close(savedCount: Int) { path = []; notice = "已儲存 \(savedCount) 張" }
 
     private func leave(_ old: [Route]) {
+        UIApplication.shared.isIdleTimerDisabled = path.last == .capturing   // 抽取時不自動鎖屏
         guard let session else { return }
         if old.last == .capturing, path.last != .capturing { captureTask?.cancel() }
-        if old.last == .result, path.last != .result, let r = session.result { discard(r.directory) }
-        if !old.isEmpty, path.isEmpty { discard(session.video.url) }
+        var unused: [URL] = []
+        if old.last == .result, path.last != .result, let r = session.result { unused.append(r.directory) }
+        if !old.isEmpty, path.isEmpty { unused.append(session.video.url) }
+        discard(unused)
     }
 
-    private func discard(_ url: URL) { Task.detached { TempFiles.remove(url) } }   // 500 個檔案，不擋返回動畫
+    private func discard(_ urls: [URL]) {          // 可能有 500 個檔案，不擋返回動畫
+        guard !urls.isEmpty else { return }
+        cleanup = Task.detached { urls.forEach(TempFiles.remove) }
+    }
 }
 ```
 
 - 離開畫面的唯一判斷點是 `leave`，按鈕、返回鍵、手勢都經過它。它會刪檔，因此有自己的測試（§11）。
+- `NavigationStack(path: Binding(get: { app.path }, set: app.systemNavigated))`。在 Result 上的系統返回一律拒絕，檔案不會被刪；待驗證：拒絕後畫面是否停在 Result。
+- `notice` 的 `.alert` 掛在 `NavigationStack` 外層；掛在 Picker 上時，停在 Editor 會看不到提示。
+- 自動鎖屏由 `leave` 控制，不用 `onAppear`／`onDisappear`：取消後立即重抽時，舊畫面較晚的 `onDisappear` 會把設定改回去。
 - `await` 之後檢查 `Task.isCancelled` 與改 `path` 都在 MainActor，中間不會插入取消。
 - 正常完成時 `leave` 也會取消已結束的 Task，沒有作用。
 - 每次導航只指定一次完整的 `path`，不可拆成 `removeLast()` 加 `append()`，否則會誤觸清理。
@@ -227,8 +262,9 @@ enum Route: Hashable { case editor, capturing, result }
 
 - 區間存在 `session.config.range`；播放只更新 `playhead`，不改區間。
 - 拖把手：暫停播放，並以 `toleranceBefore/After: .zero` seek 到該把手位置，預覽才會與抽出的畫格一致。seek 進行中只記下最新目標，完成後若目標已變再送一次。
-- 按播放：`playhead` 不在區間內或已到終點時，從起點開始。以 `playerItem.forwardPlaybackEndTime = range.upperBound` 限制終點；收到 `AVPlayerItem.didPlayToEndTimeNotification` 時設 `isPlaying = false`。起訖點重合時停用播放。
-- periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`。`onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
+- 按播放：`playhead` 不在區間內或已到終點時，從起點開始。以 `playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)` 限制終點；收到 `AVPlayerItem.didPlayToEndTimeNotification`（`object: playerItem`）時設 `isPlaying = false`。起訖點重合時停用播放。
+- periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；`isDragging` 時忽略，避免播放頭跳回舊位置。
+- time observer 與播放結束通知（同樣 `queue: .main`）在 `onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
 - 按開始：先暫停播放器 → 空間不足則在 Editor 提示並停止 → `app.startCapture()`。
 - 兩個把手可重合（抽 1 張），不可交錯。每個把手有 VoiceOver 標籤，並支援 `accessibilityAdjustableAction`，每次 0.1 秒。
 - 張數顯示「將產生 X 張」；0 → 「請輸入有效數值」；超過 500 → 「上限 500 張」。
@@ -238,10 +274,11 @@ enum Route: Hashable { case editor, capturing, result }
 ```swift
 enum ExtractionError: Error { case invalidConfig, writeFailed, interrupted, allFailed }
 
-actor FrameExtractionService {
+struct FrameExtractionService {
     /// Editor 在開始前呼叫。讀不到容量時放行，由寫檔失敗處理。
     static func hasSpace(for size: CGSize, count: Int) -> Bool
 
+    @concurrent                      // 不論專案的並行預設為何，都離開主執行緒
     func extract(_ video: SourceVideo, _ config: CaptureConfig,
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
@@ -253,7 +290,9 @@ actor FrameExtractionService {
         generator.appliesPreferredTrackTransform = true
         generator.dynamicRangePolicy = .forceSDR
 
-        let dir = try TempFiles.newRunDirectory()
+        let dir: URL
+        do { dir = try TempFiles.newRunDirectory() }
+        catch { log("run directory", error); throw ExtractionError.writeFailed }
         do {
             var frames: [CapturedFrame] = []
             var failed = 0
@@ -269,10 +308,15 @@ actor FrameExtractionService {
                                   ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
                     }
                     frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
-                } catch let error where Self.isFatal(error) {
+                } catch let error as AVError
+                    where [.operationInterrupted, .mediaServicesWereReset].contains(error.code) {
+                    log("decode", error)
+                    throw ExtractionError.interrupted
+                } catch where error is CancellationError || error is ExtractionError {
                     throw error
                 } catch {
-                    failed += 1            // 單張解碼失敗；記 log
+                    log("decode", error)
+                    failed += 1            // 單張解碼失敗
                 }
                 await onProgress(i + 1)
             }
@@ -286,12 +330,19 @@ actor FrameExtractionService {
 }
 ```
 
-- `isFatal`：`CancellationError`、任何 `ExtractionError`，以及 `AVError.operationInterrupted`、`.mediaServicesWereReset`（對使用者顯示為「抽取中斷」）。
-- `generator` 不是 `Sendable`，因此只當區域變數使用，不存成屬性、不傳給其他方法、不在取消處理中存取。待驗證：在 actor 內 `await generator.image(at:)` 可通過 Swift 6 檢查。
+- `draw` 與 `write` 只拋 `ExtractionError.writeFailed`；其他型別會被誤算成單張解碼失敗。
+- `generator` 不是 `Sendable`，因此只當區域變數使用，不存成屬性、不傳給其他方法。服務用 `struct` 而不是 `actor`：不跨隔離區，而且 actor 在 `await` 時可重入，本來就不能保證一次一張。待驗證：可通過 Swift 6 檢查。
 - `write`：`CGImageDestination`，`UTType.jpeg`，品質 0.9。建立 destination 失敗或 `CGImageDestinationFinalize` 回傳 `false` 都拋 `.writeFailed`。未開浮水印時直接編碼，不重繪。
 - `hasSpace`：需要 `寬 × 高 × 0.5 byte × 張數 × 2 + 200 MB`，與 `volumeAvailableCapacityForImportantUsage` 比較。乘 2 是因為圖庫會再複製一份。0.5 是初估值，以 10 張實測校正；檢查通過不保證足夠。
 
-Capturing 畫面只顯示 `app.done / app.total` 與取消按鈕，隱藏返回鍵；`onAppear` 停用自動鎖屏，`onDisappear` 復原。
+Capturing 畫面只顯示 `app.done / app.total` 與取消按鈕（`app.cancelCapture()`），隱藏返回鍵。
+
+| 錯誤 | 提示（`message(for:)`） |
+|---|---|
+| `.writeFailed` | 無法寫入圖片，請確認儲存空間足夠後再試 |
+| `.interrupted` | 抽取中斷，請再試一次 |
+| `.allFailed` | 這個區間無法取得任何畫格 |
+| 其他 | 抽取失敗，請再試一次 |
 
 ## 9. 浮水印
 
@@ -308,10 +359,10 @@ enum Timecode {
 }
 ```
 
-以 `UIImage(cgImage:).draw(in:)` 畫底圖；直接用 `cgContext.draw` 會上下顛倒。格式用 `UIGraphicsImageRendererFormat()`，不用依賴螢幕的 `.default()`。待驗證：在 actor 內繪製文字可通過 Swift 6 檢查。
+以 `UIImage(cgImage:).draw(in:)` 畫底圖；直接用 `cgContext.draw` 會上下顛倒。格式用 `UIGraphicsImageRendererFormat()`，不用依賴螢幕的 `.default()`。取不到 `cgImage` 時拋 `ExtractionError.writeFailed`。待驗證：在背景繪製文字可通過 Swift 6 檢查。
 
 `UIGraphicsImageRenderer`：尺寸為影像像素，`scale = 1`、`opaque = true`、`preferredRange = .standard`。
-以短邊 `S` 為基準：字級 `0.035S`（等寬數字）、內距 `0.012S`、邊距 `0.02S`、圓角 `0.008S`；底色黑 55%，文字白。
+位置在旋轉後影像的右下角。以短邊 `S` 為基準：字級 `0.035S`（等寬數字）、內距 `0.012S`、邊距 `0.02S`、圓角 `0.008S`；底色黑 55%，文字白。
 
 ## 10. Result 與儲存
 
@@ -319,7 +370,7 @@ enum Timecode {
 enum SaveError: Error, Equatable { case denied, restricted, failed }
 
 struct PhotoLibraryStore {
-    func save(_ urls: [URL]) async throws {
+    func save(_ urls: [URL]) async throws(SaveError) {
         var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
         switch status {
@@ -334,7 +385,7 @@ struct PhotoLibraryStore {
                 }
             }
         } catch {
-            Logger().error("save \(urls.count) photos: \(String(describing: error), privacy: .public)")   // 需分辨磁碟滿與圖庫限制
+            log("save", error)               // 需分辨磁碟滿與圖庫限制
             throw SaveError.failed
         }
     }
@@ -344,17 +395,18 @@ struct PhotoLibraryStore {
 - 勾選：`Set<CapturedFrame.ID>`，預設全選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／全不選」。
 - 傳入 `save` 的 URL 由 `result.frames.filter { selected.contains($0.id) }` 取得，維持時間順序。
 - 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時停用「捨棄」與勾選。任何失敗都改為 `.failed(error)`，恢復操作。
-- 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.backToEditor()`。
+- 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已儲存 n 張」。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
 - `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」。
 
-縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。actor 使解碼一次一張。
+縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 
 - grid：`LazyVGrid`，像素尺寸為格寬 × 螢幕 scale。
-- 全螢幕：用 `.fullScreenCover`，滑動不會觸發導航返回。水平 `ScrollView` + `LazyHStack(spacing: 0)` + `.containerRelativeFrame(.horizontal)` + `.scrollTargetBehavior(.paging)`；`.scrollPosition(id:)` 初值為點選的 frame id，同時決定目前勾選對象。上限為螢幕長邊像素。
+- 全螢幕：用 `.fullScreenCover`，滑動不會觸發導航返回。水平 `ScrollView` + `LazyHStack(spacing: 0)`（加上 `.scrollTargetLayout()`，缺少時無法定位，也不會更新目前頁）+ `.containerRelativeFrame(.horizontal)` + `.scrollTargetBehavior(.paging)`；`.scrollPosition(id:)` 初值為點選的 frame id，同時決定目前勾選對象。上限為螢幕長邊像素。
 - `ImageLoader` 解碼前先檢查 `Task.isCancelled`，離屏的請求直接略過。
-- 圖片存在 cell 的 `@State`，`.task` 載入，寫回前再檢查 `Task.isCancelled`，`onDisappear` 設為 `nil`；不另做快取。
+- grid 圖片存在 cell 的 `@State`，`.task` 載入，寫回前再檢查 `Task.isCancelled`，`onDisappear` 設為 `nil`；不另做快取。
+- 全螢幕頁只在「目前頁或相鄰頁」時持有圖片：以此條件作為 `.task(id:)`，成立時載入，不成立時設為 `nil`，最多三張。
 
 ## 11. 測試
 
@@ -364,15 +416,17 @@ struct PhotoLibraryStore {
 |---|---|
 | `count(1)`，0...10 | `[0]` |
 | `count(3)`，0...10 | `[0, 5, 10]` |
+| `count(50)`，0...1 | 最後一張剛好是 1 |
 | `count(500)`，5...5 | `[5]` |
 | `interval(1)`，5...5 | `[5]` |
-| `interval(0.1)`，0...0.3 | 4 張，最後一張 ≤ 0.3 |
+| `interval(0.1)`，0...0.3；100...100.3 | 4 張，最後一張不超過終點 |
+| `interval(1000)`，0...999.9995 | `[0]`，未滿一個間隔不多抽 |
 | `count(0)`、`interval(0.05)`、`interval(.nan)` | 空 |
 | `count(500)`；`interval(0.1)`，0...49.9 | 500 張 |
-| `count(501)`；`interval(0.1)`，0...50；`interval(0.1)`，0...1e18 | count = 501，times 為空 |
+| `count(501)`，0...10 與 5...5；`interval(0.1)`，0...50；`interval(0.1)`，0...1e18 | count = 501，times 為空 |
 | `Timecode(59.9996)`、`(3661.5)`、`(-0.01)`、`(.nan)`、`(1e16)` | `00:01:00.000`、`01:01:01.500`、`00:00:00.000`、`00:00:00.000`、`99:59:59.999` |
 
-單元測試（`AppModelTests`，隨 `AppModel` 一起實作）：用暫存資料夾中的假影片檔與假結果資料夾，直接設定 `session.result` 與 `path`。刪除是非同步的，預期刪除的項目最多等 1 秒。
+單元測試（`AppModelTests`，隨 `AppModel` 一起實作）：用暫存資料夾中的假影片檔與假結果資料夾，直接設定 `session.result` 與 `path`，並 `await app.cleanup?.value` 後才檢查；保留與刪除的項目都要檢查。
 
 | `path` 變化 | 影片 | 結果資料夾 |
 |---|---|---|
@@ -380,5 +434,6 @@ struct PhotoLibraryStore {
 | Result → Editor（捨棄） | 保留 | 刪除 |
 | Result → 空（儲存成功） | 刪除 | 刪除 |
 | Editor → 空（返回選片） | 刪除 | 無 |
+| 在 Result 呼叫 `cancelCapture()` 或 `systemNavigated(to: [.editor])` | 保留 | 保留，`path` 不變 |
 
 實機整合測試依 `plan.md` §7 步驟 2；另加：影像軌比音訊短、可變幀率影片、取消後立即重抽、最後一張完成時按取消、匯入中取消後改選另一支、抽取與儲存中嘗試滑動返回、拒絕圖庫權限。

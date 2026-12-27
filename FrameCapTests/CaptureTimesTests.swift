@@ -6,6 +6,7 @@ final class CaptureTimesTests: XCTestCase {
         XCTAssertEqual(CaptureTimes.times(.count(1), in: 0...10), [0])
         XCTAssertEqual(CaptureTimes.times(.count(3), in: 0...10), [0, 5, 10])
         XCTAssertEqual(CaptureTimes.times(.count(3), in: 2...4), [2, 3, 4])
+        XCTAssertEqual(CaptureTimes.times(.count(50), in: 0...1).last, 1)
     }
 
     func testZeroLengthRangeGivesOneFrame() {
@@ -19,10 +20,12 @@ final class CaptureTimesTests: XCTestCase {
         let last = try XCTUnwrap(times.last)
         XCTAssertEqual(last, 0.3, accuracy: 1e-9)
         XCTAssertLessThanOrEqual(last, 0.3)
+        XCTAssertEqual(CaptureTimes.count(.interval(0.1), in: 100...100.3), 4)
     }
 
     func testIntervalStopsBeforeEndWhenNotDivisible() {
         XCTAssertEqual(CaptureTimes.times(.interval(2), in: 1...6), [1, 3, 5])
+        XCTAssertEqual(CaptureTimes.times(.interval(1000), in: 0...999.9995), [0])
     }
 
     func testInvalidSettingsGiveNothing() {
@@ -41,7 +44,7 @@ final class CaptureTimesTests: XCTestCase {
         XCTAssertEqual(CaptureTimes.times(.interval(0.1), in: 0...49.9).count, 500)
 
         let overLimit: [(CaptureMode, ClosedRange<Double>)] = [
-            (.count(501), 0...10), (.interval(0.1), 0...50), (.interval(0.1), 0...1e18),
+            (.count(501), 0...10), (.count(501), 5...5), (.interval(0.1), 0...50), (.interval(0.1), 0...1e18),
         ]
         for (mode, range) in overLimit {
             XCTAssertEqual(CaptureTimes.count(mode, in: range), 501, "\(mode) \(range)")
