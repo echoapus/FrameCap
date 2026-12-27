@@ -1,0 +1,51 @@
+import XCTest
+@testable import FrameCap
+
+final class CaptureTimesTests: XCTestCase {
+    func testFixedCountIncludesBothEnds() {
+        XCTAssertEqual(CaptureTimes.times(.count(1), in: 0...10), [0])
+        XCTAssertEqual(CaptureTimes.times(.count(3), in: 0...10), [0, 5, 10])
+        XCTAssertEqual(CaptureTimes.times(.count(3), in: 2...4), [2, 3, 4])
+    }
+
+    func testZeroLengthRangeGivesOneFrame() {
+        XCTAssertEqual(CaptureTimes.times(.count(500), in: 5...5), [5])
+        XCTAssertEqual(CaptureTimes.times(.interval(1), in: 5...5), [5])
+    }
+
+    func testIntervalKeepsLastFrameDespiteRounding() throws {
+        let times = CaptureTimes.times(.interval(0.1), in: 0...0.3)
+        XCTAssertEqual(times.count, 4)
+        let last = try XCTUnwrap(times.last)
+        XCTAssertEqual(last, 0.3, accuracy: 1e-9)
+        XCTAssertLessThanOrEqual(last, 0.3)
+    }
+
+    func testIntervalStopsBeforeEndWhenNotDivisible() {
+        XCTAssertEqual(CaptureTimes.times(.interval(2), in: 1...6), [1, 3, 5])
+    }
+
+    func testInvalidSettingsGiveNothing() {
+        let modes: [CaptureMode] = [
+            .count(0), .count(-1), .interval(0), .interval(0.05), .interval(.nan), .interval(.infinity),
+        ]
+        for mode in modes {
+            XCTAssertEqual(CaptureTimes.count(mode, in: 0...10), 0, "\(mode)")
+            XCTAssertEqual(CaptureTimes.times(mode, in: 0...10), [], "\(mode)")
+        }
+        XCTAssertEqual(CaptureTimes.count(.count(3), in: 0...Double.infinity), 0)
+    }
+
+    func testLimitIs500() {
+        XCTAssertEqual(CaptureTimes.times(.count(500), in: 0...10).count, 500)
+        XCTAssertEqual(CaptureTimes.times(.interval(0.1), in: 0...49.9).count, 500)
+
+        let overLimit: [(CaptureMode, ClosedRange<Double>)] = [
+            (.count(501), 0...10), (.interval(0.1), 0...50), (.interval(0.1), 0...1e18),
+        ]
+        for (mode, range) in overLimit {
+            XCTAssertEqual(CaptureTimes.count(mode, in: range), 501, "\(mode) \(range)")
+            XCTAssertEqual(CaptureTimes.times(mode, in: range), [], "\(mode) \(range)")
+        }
+    }
+}
