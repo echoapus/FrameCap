@@ -13,10 +13,11 @@ struct ResultViewerScreen: View {
         _model = State(initialValue: ResultViewerModel(result: result))
     }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    private let columns = [GridItem(.adaptive(minimum: 110), spacing: 2)]
 
     private var cellMaxPixel: Int {
-        let cellWidth = gridWidth > 0 ? (gridWidth - 4) / 3 : 130
+        let count = max(((gridWidth + 2) / 112).rounded(.down), 1)
+        let cellWidth = gridWidth > 0 ? (gridWidth + 2) / count - 2 : 130
         return max(Int((cellWidth * displayScale).rounded()), 1)
     }
 
@@ -36,20 +37,26 @@ struct ResultViewerScreen: View {
                     .background(.quaternary.opacity(0.4))
             }
 
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 2) {
-                    ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
-                        FrameThumbnailCell(
-                            index: index,
-                            frame: frame,
-                            isSelected: model.selected.contains(frame.id),
-                            isSaving: model.isSaving,
-                            maxPixel: cellMaxPixel,
-                            imageLoader: model.imageLoader,
-                            onTap: { if !model.isSaving { model.activeFrameID = frame.id } },
-                            onToggleSelect: { model.toggle(frame.id) }
-                        )
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 2) {
+                        ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                            FrameThumbnailCell(
+                                index: index,
+                                frame: frame,
+                                isSelected: model.selected.contains(frame.id),
+                                isSaving: model.isSaving,
+                                maxPixel: cellMaxPixel,
+                                imageLoader: model.imageLoader,
+                                onTap: { if !model.isSaving { model.activeFrameID = frame.id } },
+                                onToggleSelect: { model.toggle(frame.id) }
+                            )
+                        }
                     }
+                }
+                .onChange(of: model.activeFrameID) { old, new in
+                    // 關閉全螢幕後，捲到最後看的那一張
+                    if new == nil, let old { proxy.scrollTo(old) }
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
@@ -66,7 +73,7 @@ struct ResultViewerScreen: View {
                 .disabled(model.isSaving)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(model.isAllSelected ? "全不選" : "全選") {
+                Button(model.isAllSelected ? "取消全選" : "全選") {
                     model.toggleSelectAll()
                 }
                 .disabled(model.isSaving)
@@ -134,8 +141,8 @@ struct ResultViewerScreen: View {
 
     private func saveErrorTitle(_ error: SaveError?) -> String {
         switch error {
-        case .denied: "沒有圖庫權限"
-        case .restricted: "無法存取圖庫"
+        case .denied: "沒有「照片」權限"
+        case .restricted: "無法存取「照片」"
         case .failed, .none: "儲存失敗"
         }
     }
@@ -181,7 +188,16 @@ private struct FrameThumbnailCell: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("檢視第 \(index + 1) 張")
+            .overlay(alignment: .bottomLeading) {
+                Text(Timecode.string(frame.seconds))
+                    .font(.caption2.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
+                    .background(.black.opacity(0.55))
+                    .allowsHitTesting(false)
+            }
 
             Button(action: onToggleSelect) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -193,11 +209,17 @@ private struct FrameThumbnailCell: View {
                             .padding(2)
                     )
                     .padding(6)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                    .contentShape(Rectangle())
             }
             .disabled(isSaving)
-            .accessibilityLabel("第 \(index + 1) 張")
-            .accessibilityValue(isSelected ? "已勾選" : "未勾選")
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
+        .accessibilityValue(isSelected ? "已勾選" : "未勾選")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onTap() }
+        .accessibilityAction(named: isSelected ? "取消勾選" : "勾選") { onToggleSelect() }
         .task(id: maxPixel) {
             let loaded = await imageLoader.load(frame.url, maxPixel: maxPixel)
             if !Task.isCancelled {
@@ -248,6 +270,9 @@ private struct FullScreenPagerView: View {
                             imageLoader: model.imageLoader
                         )
                         .containerRelativeFrame(.horizontal)
+                        .accessibilityElement()
+                        .accessibilityLabel("第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
+                        .accessibilityAddTraits(.isImage)
                         .id(frame.id)
                     }
                 }
@@ -258,6 +283,9 @@ private struct FullScreenPagerView: View {
             .onScrollPhaseChange { _, phase in
                 scrolling = phase != .idle
             }
+            .onChange(of: currentID) { _, id in
+                if let id, model.activeFrameID != nil { model.activeFrameID = id }
+            }
             .ignoresSafeArea()
 
             HStack {
@@ -267,18 +295,21 @@ private struct FullScreenPagerView: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.title2)
                         .foregroundStyle(.white, .black.opacity(0.5))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("關閉")
 
                 Spacer()
 
                 if let currentIndex {
-                    Text("\(currentIndex + 1) / \(model.result.frames.count)")
+                    Text("\(currentIndex + 1) / \(model.result.frames.count)\n\(Timecode.string(model.result.frames[currentIndex].seconds))")
+                        .multilineTextAlignment(.center)
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(.black.opacity(0.5), in: Capsule())
+                        .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
                 }
 
                 Spacer()
@@ -290,9 +321,11 @@ private struct FullScreenPagerView: View {
                     } label: {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                             .font(.title2)
-                            .foregroundStyle(isSelected ? Color.accentColor : Color.white)
+                            .foregroundStyle(.white, isSelected ? Color.accentColor : Color.white)
                             .padding(6)
                             .background(.black.opacity(0.6), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .disabled(model.isSaving || scrolling)
                     .accessibilityLabel(isSelected ? "取消勾選" : "勾選")

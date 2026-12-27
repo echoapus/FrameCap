@@ -6,6 +6,9 @@ struct IntervalConfigSection: View {
 
     @State private var countText: String
     @State private var intervalText: String
+    @FocusState private var isEditing: Bool
+    @ScaledMetric private var fieldWidth: CGFloat = 80
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private enum ModeChoice: Hashable {
         case count, interval
@@ -41,11 +44,9 @@ struct IntervalConfigSection: View {
                 set: { newMode in
                     switch newMode {
                     case .count:
-                        config.mode = .count(10)
-                        countText = "10"
+                        config.mode = .count(parsedCount)
                     case .interval:
-                        config.mode = .interval(1.0)
-                        intervalText = "1.0"
+                        config.mode = .interval(parsedInterval)
                     }
                 }
             )) {
@@ -56,21 +57,16 @@ struct IntervalConfigSection: View {
 
             switch config.mode {
             case .count(let n):
-                HStack {
+                rowLayout {
                     Text("張數")
                     Spacer()
                     TextField("張數", text: $countText)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 80)
-                        .onChange(of: countText) { _, newValue in
-                            if let parsed = Int(halfwidth(newValue)) {
-                                config.mode = .count(parsed)
-                            } else {
-                                config.mode = .count(0)
-                            }
-                        }
+                        .frame(width: fieldWidth)
+                        .focused($isEditing)
+                        .onChange(of: countText) { config.mode = .count(parsedCount) }
                     Stepper("張數", value: Binding(
                         get: { n },
                         set: { newValue in
@@ -83,25 +79,16 @@ struct IntervalConfigSection: View {
                 }
 
             case .interval(let seconds):
-                HStack {
+                rowLayout {
                     Text("間隔（秒）")
                     Spacer()
                     TextField("秒數", text: $intervalText)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 80)
-                        .onChange(of: intervalText) { _, newValue in
-                            let text = halfwidth(newValue).replacingOccurrences(
-                                of: Locale.current.decimalSeparator ?? ".",
-                                with: "."
-                            )
-                            if let parsed = Double(text), parsed.isFinite {
-                                config.mode = .interval(parsed)
-                            } else {
-                                config.mode = .interval(0)
-                            }
-                        }
+                        .frame(width: fieldWidth)
+                        .focused($isEditing)
+                        .onChange(of: intervalText) { config.mode = .interval(parsedInterval) }
                     Stepper("間隔秒數", value: Binding(
                         get: { seconds },
                         set: { newValue in
@@ -119,7 +106,14 @@ struct IntervalConfigSection: View {
                 .font(.subheadline)
                 .foregroundStyle((1...CaptureTimes.maxCount).contains(plannedCount) ? Color.secondary : Color.red)
 
-            Toggle("時間戳浮水印", isOn: $config.watermark)
+            Toggle("時間碼浮水印", isOn: $config.watermark)
+        }
+        .toolbar {
+            // 數字鍵盤沒有 Return 鍵
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { isEditing = false }
+            }
         }
     }
 
@@ -128,13 +122,27 @@ struct IntervalConfigSection: View {
         text.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? text
     }
 
+    /// 無法解析時回傳 0，代表設定無效。
+    private var parsedCount: Int { Int(halfwidth(countText)) ?? 0 }
+
+    private var parsedInterval: Double {
+        let text = halfwidth(intervalText).replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+        guard let seconds = Double(text), seconds.isFinite else { return 0 }
+        return seconds
+    }
+
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    }
+
     private var statusText: Text {
-        if plannedCount == 0 {
-            Text("請輸入有效數值")
-        } else if plannedCount > CaptureTimes.maxCount {
-            Text("上限 \(CaptureTimes.maxCount) 張")
-        } else {
-            Text("將產生 \(plannedCount) 張")
+        switch (plannedCount, selectedMode) {
+        case (0, .count): Text("請輸入 1 到 \(CaptureTimes.maxCount) 的張數")
+        case (0, .interval): Text("間隔至少 \(CaptureTimes.minInterval, format: .number) 秒")
+        case (1, _): Text("將產生 1 張（起點的畫格）")
+        case (...CaptureTimes.maxCount, _): Text("將產生 \(plannedCount) 張")
+        case (_, .count): Text("最多 \(CaptureTimes.maxCount) 張，請減少張數")
+        case (_, .interval): Text("超過 \(CaptureTimes.maxCount) 張，請拉長間隔或縮短區間")
         }
     }
 }

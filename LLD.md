@@ -230,8 +230,8 @@ enum Route: Hashable { case editor, capturing, result }
 
     func close(savedCount: Int) {
         guard path.last == .result else { return }   // 存檔完成時使用者可能已離開
-        path = []
-        notice = "已儲存 \(savedCount) 張"
+        path = [.editor]
+        notice = "已將 \(savedCount) 張儲存到「照片」"
     }
 
     private func leave(_ old: [Route]) {
@@ -272,8 +272,8 @@ enum Route: Hashable { case editor, capturing, result }
 - periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；只在播放中且沒有拖曳或 seek 時更新，避免播放頭跳回舊位置。
 - time observer 與播放結束通知（同樣 `queue: .main`）在 `onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
 - 按開始：先暫停播放器 → 空間不足則在 Editor 提示並停止 → `app.startCapture()`。
-- 兩個把手可重合（抽 1 張），不可交錯。每個把手有 VoiceOver 標籤，並支援 `accessibilityAdjustableAction`，每次 0.1 秒。
-- 張數顯示「將產生 X 張」；0 → 「請輸入有效數值」；超過 500 → 「上限 500 張」。
+- 兩個把手可重合（抽 1 張），不可交錯。每個把手有 VoiceOver 標籤，並支援 `accessibilityAdjustableAction`，每次 0.1 秒，另有前進／後退 10 秒的動作。觸控範圍往外側加寬到 44 pt。
+- 張數顯示「將產生 X 張」；無效或超過 500 時說明允許範圍與調整方式。切換模式保留各自上次輸入的數值；數字鍵盤上方有「完成」。
 
 ## 8. 抽取 `FrameExtractionService`
 
@@ -398,17 +398,18 @@ struct PhotoLibraryStore {
 }
 ```
 
-- 勾選：`Set<CapturedFrame.ID>`，預設全選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／全不選」。
+- 勾選：`Set<CapturedFrame.ID>`，預設不選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／取消全選」。
 - 傳入 `save` 的 URL 由 `result.frames.filter { selected.contains($0.id) }` 取得，維持時間順序。
 - 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時停用「捨棄」與勾選。任何失敗都改為 `.failed(error)`，恢復操作。
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
-- 成功 → `app.close(savedCount:)`，由 RootView 顯示「已儲存 n 張」。
+- 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
 - `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 
-- grid：`LazyVGrid`，像素尺寸為格寬 × 螢幕 scale。
+- grid：`LazyVGrid`，格寬至少 110 pt、欄數隨寬度增加，像素尺寸為格寬 × 螢幕 scale。每格與全螢幕都顯示畫格時間。
+- 全螢幕換頁時同步更新 `activeFrameID`；關閉後 grid 捲到最後看的那一張。
 - 全螢幕：用 `.fullScreenCover`，滑動不會觸發導航返回。水平 `ScrollView` + `LazyHStack(spacing: 0)`（加上 `.scrollTargetLayout()`，缺少時無法定位，也不會更新目前頁）+ `.containerRelativeFrame(.horizontal)` + `.scrollTargetBehavior(.paging)`；`.scrollPosition(id:)` 初值為點選的 frame id，同時決定目前勾選對象。上限為螢幕長邊像素。
 - `ImageLoader` 解碼前先檢查 `Task.isCancelled`，離屏的請求直接略過。
 - grid 圖片存在 cell 的 `@State`，`.task` 載入，寫回前再檢查 `Task.isCancelled`，`onDisappear` 設為 `nil`；不另做快取。
@@ -438,7 +439,7 @@ struct PhotoLibraryStore {
 |---|---|---|
 | Capturing → Result（完成） | 保留 | 保留 |
 | Result → Editor（捨棄） | 保留 | 刪除 |
-| Result → 空（儲存成功） | 刪除 | 刪除 |
+| Result → Editor（儲存成功） | 保留 | 刪除 |
 | Editor → 空（返回選片） | 刪除 | 無 |
 | 在 Result 呼叫 `cancelCapture()` 或 `systemNavigated(to: [.editor])` | 保留 | 保留，`path` 不變 |
 

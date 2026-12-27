@@ -6,6 +6,8 @@ struct EditorScreen: View {
     @Bindable var session: Session
     @State private var model: EditorModel
     @State private var spaceError = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     init(session: Session) {
         self.session = session
@@ -26,12 +28,16 @@ struct EditorScreen: View {
         return size.width / size.height
     }
 
+    private var playbackLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 PlayerContainerView(player: model.player)
                     .aspectRatio(aspectRatio, contentMode: .fit)
-                    .frame(maxHeight: 340)
+                    .frame(maxHeight: verticalSizeClass == .compact ? 160 : 340)
                     .overlay {
                         if model.previewFailed {
                             Text("無法預覽影片")
@@ -41,13 +47,13 @@ struct EditorScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(spacing: 8) {
-                    HStack {
+                    playbackLayout {
                         Button {
                             model.togglePlay(in: session.config.range)
                         } label: {
                             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                                 .font(.title3)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                         }
                         .disabled(
                             session.config.range.lowerBound >= session.config.range.upperBound

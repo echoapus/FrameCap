@@ -38,14 +38,15 @@ final class AppModelTests: XCTestCase {
 
             if save {
                 app.close(savedCount: 1)
+                XCTAssertNotNil(app.notice)
             } else {
                 app.discardResult()
                 app.close(savedCount: 1)
                 XCTAssertNil(app.notice)
             }
             await app.cleanup?.value
-            XCTAssertEqual(app.path, save ? [] : [.editor])
-            XCTAssertEqual(files.fileExists(atPath: video.path), !save)
+            XCTAssertEqual(app.path, [.editor])
+            XCTAssertTrue(files.fileExists(atPath: video.path))
             XCTAssertFalse(files.fileExists(atPath: result.path))
         }
     }

@@ -18,11 +18,16 @@ struct CapturingScreen: View {
             Text("\(app.done) / \(app.total)")
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .accessibilityLabel("已處理 \(app.done) 張，共 \(app.total) 張")
 
             Button("取消", role: .cancel) {
                 app.cancelCapture()
             }
             .buttonStyle(.bordered)
+
+            Text("取消會捨棄已抽取的畫格")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
         .padding()
         .navigationTitle("抽取中")

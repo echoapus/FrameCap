@@ -4,7 +4,7 @@ import Observation
 @MainActor @Observable
 final class ResultViewerModel {
     let result: ExtractionResult
-    var selected: Set<CapturedFrame.ID>
+    var selected: Set<CapturedFrame.ID> = []
     var exportState: ExportState = .idle
     var activeFrameID: CapturedFrame.ID?
     var showDiscardConfirm = false
@@ -12,7 +12,6 @@ final class ResultViewerModel {
 
     init(result: ExtractionResult) {
         self.result = result
-        self.selected = Set(result.frames.map(\.id))
     }
 
     var selectedCount: Int {

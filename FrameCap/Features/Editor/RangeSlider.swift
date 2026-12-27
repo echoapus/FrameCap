@@ -17,6 +17,7 @@ struct RangeSlider: View {
     @GestureState private var isUpperGestureActive = false
 
     private let handleWidth: CGFloat = 24
+    private let touchPadding: CGFloat = 20
     private let trackHeight: CGFloat = 6
 
     var body: some View {
@@ -26,7 +27,7 @@ struct RangeSlider: View {
             let upperX = xPosition(for: range.upperBound, usableWidth: usableWidth)
             let playheadX = xPosition(for: playhead, usableWidth: usableWidth)
             let midPoint = (bounds.lowerBound + bounds.upperBound) / 2
-            let lowerOnTop = range.lowerBound == range.upperBound && range.upperBound > midPoint
+            let lowerOnTop = upperX - lowerX < handleWidth && range.upperBound > midPoint
 
             ZStack(alignment: .leading) {
                 Capsule()
@@ -48,8 +49,11 @@ struct RangeSlider: View {
                         .allowsHitTesting(false)
                 }
 
+                // 觸控範圍只往外側加寬到 44 pt，兩個把手靠近時仍各自抓得到
                 handleView(systemName: "chevron.left")
-                    .position(x: lowerX, y: geometry.size.height / 2)
+                    .padding(.leading, touchPadding)
+                    .contentShape(Rectangle())
+                    .position(x: lowerX - touchPadding / 2, y: geometry.size.height / 2)
                     .zIndex(lowerOnTop ? 1 : 0)
                     .gesture(
                         DragGesture(minimumDistance: 0)
@@ -84,24 +88,19 @@ struct RangeSlider: View {
                     .accessibilityLabel("起點")
                     .accessibilityValue(formattedSeconds(range.lowerBound))
                     .accessibilityAdjustableAction { direction in
-                        let step = 0.1
-                        let next: Double
                         switch direction {
-                        case .increment:
-                            next = min(range.lowerBound + step, range.upperBound)
-                        case .decrement:
-                            next = max(range.lowerBound - step, bounds.lowerBound)
-                        @unknown default:
-                            return
+                        case .increment: moveLower(by: 0.1)
+                        case .decrement: moveLower(by: -0.1)
+                        @unknown default: break
                         }
-                        let value = clampedLower(next)
-                        range = value...range.upperBound
-                        onDragStart(value)
-                        onDragEnd(value)
                     }
+                    .accessibilityAction(named: "前進 10 秒") { moveLower(by: 10) }
+                    .accessibilityAction(named: "後退 10 秒") { moveLower(by: -10) }
 
                 handleView(systemName: "chevron.right")
-                    .position(x: upperX, y: geometry.size.height / 2)
+                    .padding(.trailing, touchPadding)
+                    .contentShape(Rectangle())
+                    .position(x: upperX + touchPadding / 2, y: geometry.size.height / 2)
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .updating($isUpperGestureActive) { _, state, _ in
@@ -135,21 +134,14 @@ struct RangeSlider: View {
                     .accessibilityLabel("終點")
                     .accessibilityValue(formattedSeconds(range.upperBound))
                     .accessibilityAdjustableAction { direction in
-                        let step = 0.1
-                        let next: Double
                         switch direction {
-                        case .increment:
-                            next = min(range.upperBound + step, bounds.upperBound)
-                        case .decrement:
-                            next = max(range.upperBound - step, range.lowerBound)
-                        @unknown default:
-                            return
+                        case .increment: moveUpper(by: 0.1)
+                        case .decrement: moveUpper(by: -0.1)
+                        @unknown default: break
                         }
-                        let value = clampedUpper(next)
-                        range = range.lowerBound...value
-                        onDragStart(value)
-                        onDragEnd(value)
                     }
+                    .accessibilityAction(named: "前進 10 秒") { moveUpper(by: 10) }
+                    .accessibilityAction(named: "後退 10 秒") { moveUpper(by: -10) }
             }
         }
         .frame(height: 44)
@@ -165,6 +157,7 @@ struct RangeSlider: View {
                     .foregroundStyle(.white)
             }
             .shadow(radius: 1, y: 1)
+            .frame(height: 44)
     }
 
     private func xPosition(for value: Double, usableWidth: CGFloat) -> CGFloat {
@@ -181,6 +174,20 @@ struct RangeSlider: View {
         return bounds.lowerBound + ratio * total
     }
 
+    private func moveLower(by seconds: Double) {
+        let value = clampedLower(range.lowerBound + seconds)
+        range = value...range.upperBound
+        onDragStart(value)
+        onDragEnd(value)
+    }
+
+    private func moveUpper(by seconds: Double) {
+        let value = clampedUpper(range.upperBound + seconds)
+        range = range.lowerBound...value
+        onDragStart(value)
+        onDragEnd(value)
+    }
+
     private func clampedLower(_ candidate: Double) -> Double {
         let clamped = min(max(candidate, bounds.lowerBound), range.upperBound)
         return abs(clamped - range.upperBound) < 1e-9 ? range.upperBound : clamped
@@ -192,6 +199,8 @@ struct RangeSlider: View {
     }
 
     private func formattedSeconds(_ seconds: Double) -> String {
-        String(format: "%.3f 秒", (seconds * 1000).rounded() / 1000)
+        let ms = (seconds * 1000).rounded()
+        let rest = String(format: "%.3f 秒", ms.truncatingRemainder(dividingBy: 60_000) / 1000)
+        return ms < 60_000 ? rest : String(format: "%.0f 分 ", (ms / 60_000).rounded(.down)) + rest
     }
 }

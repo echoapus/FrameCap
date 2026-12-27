@@ -62,8 +62,8 @@ enum Route: Hashable { case editor, capturing, result }
 
     func close(savedCount: Int) {
         guard path.last == .result else { return }
-        path = []
-        notice = "已儲存 \(savedCount) 張"
+        path = [.editor]
+        notice = "已將 \(savedCount) 張儲存到「照片」"
     }
 
     private func leave(_ old: [Route]) {
