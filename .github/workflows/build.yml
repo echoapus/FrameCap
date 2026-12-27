@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: xcodebuild -version
+      # The simulator list can be empty right after the runner starts.
+      - name: Start simulator
+        timeout-minutes: 10
+        run: until xcrun simctl bootstatus "iPhone 17" -b; do sleep 10; done
       - name: Compile and run tests
         run: >
           xcodebuild test
