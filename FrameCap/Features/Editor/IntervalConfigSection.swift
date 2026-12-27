@@ -6,7 +6,7 @@ struct IntervalConfigSection: View {
 
     @State private var countText: String
     @State private var intervalText: String
-    @FocusState private var isEditing: Bool
+    @FocusState.Binding var isEditing: Bool
     @ScaledMetric private var fieldWidth: CGFloat = 80
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -14,8 +14,9 @@ struct IntervalConfigSection: View {
         case count, interval
     }
 
-    init(config: Binding<CaptureConfig>) {
+    init(config: Binding<CaptureConfig>, isEditing: FocusState<Bool>.Binding) {
         _config = config
+        _isEditing = isEditing
         switch config.wrappedValue.mode {
         case .count(let n):
             _countText = State(initialValue: "\(n)")

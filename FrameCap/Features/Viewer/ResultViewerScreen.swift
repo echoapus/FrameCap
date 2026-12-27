@@ -190,6 +190,7 @@ private struct FrameThumbnailCell: View {
                     .font(.caption2.monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -202,7 +203,7 @@ private struct FrameThumbnailCell: View {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(isSelected ? .black : .white, Color.accentColor)
-                    .background(Circle().fill(.black.opacity(0.35)))
+                    .background(Circle().fill(.black.opacity(0.55)))
                     .padding(6)
                     .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                     .contentShape(Rectangle())
@@ -234,6 +235,7 @@ struct FullScreenPagerView: View {
     @State private var currentID: CapturedFrame.ID?
     @State private var longEdge: CGFloat = 0
     @State private var scrolling = false
+    @State private var showsControls = true
 
     init(model: ResultViewerModel, initialID: CapturedFrame.ID?) {
         self.model = model
@@ -278,6 +280,8 @@ struct FullScreenPagerView: View {
             .onScrollPhaseChange { _, phase in
                 scrolling = phase != .idle
             }
+            // 點畫面可收起控制項，才看得到被按鈕蓋住的浮水印
+            .onTapGesture { withAnimation { showsControls.toggle() } }
             .onChange(of: currentID) { _, id in
                 if let id, model.activeFrameID != nil { model.activeFrameID = id }
             }
@@ -317,7 +321,12 @@ struct FullScreenPagerView: View {
                     }
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding()
+            .opacity(showsControls ? 1 : 0)
+            .allowsHitTesting(showsControls)
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
     }

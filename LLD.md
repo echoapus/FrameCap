@@ -262,8 +262,9 @@ enum Route: Hashable { case editor, capturing, result }
 
 ## 6.1 外觀
 
-- 固定深色，強調色為黃色（`AccentColor`）；黃底一律配黑字。圖示在 `Assets.xcassets/AppIcon`，含深色與單色版本。
+- 固定深色（Info.plist `UIUserInterfaceStyle`），強調色為黃色（`AccentColor`）；黃底一律配黑字。圖示在 `Assets.xcassets/AppIcon`，含深色與單色版本。
 - `App/Style.swift` 集中外觀差異：iOS 26 用 `glassEffect`／`.glassProminent`，iOS 18 用 `.ultraThinMaterial`／`.borderedProminent`。
+- 疊在影片或畫格上的控制項字級上限為 `xxxLarge`。全螢幕點一下可收起或顯示控制項。
 - 每個畫面的主要操作用 `bottomAction` 固定在底部。
 - CI 用現場產生的 4K 影片擷取 500 張，並截取每個畫面（artifact `screenshots`）。
 

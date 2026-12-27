@@ -63,6 +63,18 @@ struct RangeSlider: View {
                 handleView(systemName: "chevron.left", isLower: true)
                     .padding(.leading, touchPadding)
                     .contentShape(Rectangle())
+                    .accessibilityElement()
+                    .accessibilityLabel("起點")
+                    .accessibilityValue(formattedSeconds(range.lowerBound))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: moveLower(by: 0.1)
+                        case .decrement: moveLower(by: -0.1)
+                        @unknown default: break
+                        }
+                    }
+                    .accessibilityAction(named: "前進 10 秒") { moveLower(by: 10) }
+                    .accessibilityAction(named: "後退 10 秒") { moveLower(by: -10) }
                     .position(x: lowerX - touchPadding / 2, y: geometry.size.height / 2)
                     .zIndex(lowerOnTop ? 1 : 0)
                     .gesture(
@@ -94,22 +106,22 @@ struct RangeSlider: View {
                             onDragEnd(range.lowerBound)
                         }
                     }
-                    .accessibilityElement()
-                    .accessibilityLabel("起點")
-                    .accessibilityValue(formattedSeconds(range.lowerBound))
-                    .accessibilityAdjustableAction { direction in
-                        switch direction {
-                        case .increment: moveLower(by: 0.1)
-                        case .decrement: moveLower(by: -0.1)
-                        @unknown default: break
-                        }
-                    }
-                    .accessibilityAction(named: "前進 10 秒") { moveLower(by: 10) }
-                    .accessibilityAction(named: "後退 10 秒") { moveLower(by: -10) }
 
                 handleView(systemName: "chevron.right", isLower: false)
                     .padding(.trailing, touchPadding)
                     .contentShape(Rectangle())
+                    .accessibilityElement()
+                    .accessibilityLabel("終點")
+                    .accessibilityValue(formattedSeconds(range.upperBound))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: moveUpper(by: 0.1)
+                        case .decrement: moveUpper(by: -0.1)
+                        @unknown default: break
+                        }
+                    }
+                    .accessibilityAction(named: "前進 10 秒") { moveUpper(by: 10) }
+                    .accessibilityAction(named: "後退 10 秒") { moveUpper(by: -10) }
                     .position(x: upperX + touchPadding / 2, y: geometry.size.height / 2)
                     .gesture(
                         DragGesture(minimumDistance: 0)
@@ -140,18 +152,6 @@ struct RangeSlider: View {
                             onDragEnd(range.upperBound)
                         }
                     }
-                    .accessibilityElement()
-                    .accessibilityLabel("終點")
-                    .accessibilityValue(formattedSeconds(range.upperBound))
-                    .accessibilityAdjustableAction { direction in
-                        switch direction {
-                        case .increment: moveUpper(by: 0.1)
-                        case .decrement: moveUpper(by: -0.1)
-                        @unknown default: break
-                        }
-                    }
-                    .accessibilityAction(named: "前進 10 秒") { moveUpper(by: 10) }
-                    .accessibilityAction(named: "後退 10 秒") { moveUpper(by: -10) }
             }
         }
         .frame(height: height)

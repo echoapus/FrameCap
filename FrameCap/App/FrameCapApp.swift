@@ -43,8 +43,6 @@ struct RootView: View {
                     }
                 }
         }
-        // 影片工具以畫面為主，固定深色
-        .preferredColorScheme(.dark)
         // 提示掛在 NavigationStack 外層，避免在 Editor 等頁面時被覆蓋而看不到
         .alert(
             "提示",

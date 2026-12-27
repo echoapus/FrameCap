@@ -23,20 +23,19 @@ final class ExtractionFlowTests: XCTestCase {
         app.session?.config.watermark = true
         app.startCapture()
         try await screenshot("3-capturing", settle: .seconds(1))
-        for _ in 0..<3000 where app.path.last == .capturing {
-            try await Task.sleep(for: .milliseconds(100))
-        }
+        try await wait(300) { app.path.last != .capturing }
         XCTAssertNil(app.notice)
         let result = try XCTUnwrap(app.session?.result)
         XCTAssertEqual(result.frames.count, 500)
+        guard result.frames.count == 500 else { return }
         XCTAssertEqual(result.failedCount, 0)
         XCTAssertEqual(try XCTUnwrap(result.frames.last).seconds, 89.0 / 30, accuracy: 0.001)
 
         let model = ResultViewerModel(result: result)
         for index in [1, 4, 5] { model.toggle(result.frames[index].id) }
-        show(NavigationStack { ResultViewerScreen(model: model) }.environment(app).preferredColorScheme(.dark))
+        show(NavigationStack { ResultViewerScreen(model: model) }.environment(app))
         try await screenshot("4-result")
-        show(FullScreenPagerView(model: model, initialID: result.frames[4].id).preferredColorScheme(.dark))
+        show(FullScreenPagerView(model: model, initialID: result.frames[4].id))
         try await screenshot("5-fullscreen")
 
         app.discardResult()
@@ -45,6 +44,15 @@ final class ExtractionFlowTests: XCTestCase {
         XCTAssertEqual(app.path, [.editor])
         show(RootView().environment(app).dynamicTypeSize(.accessibility3))
         try await screenshot("6-editor-large-text")
+    }
+
+    @MainActor
+    private func wait(_ seconds: Double, until done: () -> Bool) async throws {
+        let deadline = Date.now.addingTimeInterval(seconds)
+        while !done() {
+            guard Date.now < deadline else { throw CocoaError(.userCancelled, userInfo: [NSLocalizedDescriptionKey: "Timed out"]) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     @MainActor
@@ -59,9 +67,7 @@ final class ExtractionFlowTests: XCTestCase {
         try await Task.sleep(for: settle)
         let request = URL(filePath: directory).appending(path: "\(name).request")
         try Data().write(to: request)
-        for _ in 0..<100 where FileManager.default.fileExists(atPath: request.path) {
-            try await Task.sleep(for: .milliseconds(100))
-        }
+        try await wait(30) { !FileManager.default.fileExists(atPath: request.path) }
     }
 
     @MainActor
@@ -76,10 +82,10 @@ final class ExtractionFlowTests: XCTestCase {
             kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height
         ])
         writer.add(input)
-        XCTAssertTrue(writer.startWriting())
+        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for index in 0..<frames {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            try await wait(30) { input.isReadyForMoreMediaData }
             var created: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adaptor.pixelBufferPool), &created)
             let buffer = try XCTUnwrap(created)
@@ -95,7 +101,9 @@ final class ExtractionFlowTests: XCTestCase {
             context.setFillColor(UIColor.white.cgColor)
             context.fillEllipse(in: CGRect(x: progress * (size.width - 800), y: 680, width: 800, height: 800))
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            XCTAssertTrue(adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)))
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)) else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
         }
         input.markAsFinished()
         await withCheckedContinuation { done in writer.finishWriting { done.resume() } }

@@ -22,12 +22,13 @@ struct CapturingScreen: View {
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 0.2), value: progress)
                     VStack(spacing: 4) {
-                        Text(progress, format: .percent.precision(.fractionLength(0)))
+                        Text("\(app.done * 100 / max(app.total, 1))%")
                             .font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
                         Text("\(app.done) / \(app.total)")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
+                    .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .padding(28)
                 }
@@ -45,7 +46,7 @@ struct CapturingScreen: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
-        .defaultScrollAnchor(.center)
+        .defaultScrollAnchor(.center, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
         .bottomAction {
             Button(role: .cancel) {

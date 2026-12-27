@@ -6,6 +6,7 @@ struct EditorScreen: View {
     @Bindable var session: Session
     @State private var model: EditorModel
     @State private var spaceError = false
+    @FocusState private var isEditing: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -45,15 +46,22 @@ struct EditorScreen: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(alignment: .bottomLeading) { playButton.padding(12) }
-                    .overlay(alignment: .bottomTrailing) {
-                        Text(Timecode.string(model.playhead))
-                            .font(.footnote.monospacedDigit())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .glassSurface(in: Capsule())
-                            .padding(12)
-                            .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                    .overlay(alignment: .bottom) {
+                        HStack {
+                            playButton
+                            Spacer()
+                            Text(Timecode.string(model.playhead))
+                                .font(.footnote.monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .glassSurface(in: Capsule())
+                                .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                        }
+                        .padding(12)
+                        // 疊在影片上的控制項限制字級，避免互相遮住
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
 
                 VStack(spacing: 10) {
@@ -76,7 +84,7 @@ struct EditorScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                IntervalConfigSection(config: $session.config)
+                IntervalConfigSection(config: $session.config, isEditing: $isEditing)
                     .padding()
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
@@ -84,13 +92,16 @@ struct EditorScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .bottomAction {
-            Button {
-                startCapture()
-            } label: {
-                PrimaryLabel(title: "開始擷取")
+            // 橫向時鍵盤只留下很少空間，輸入時先收起按鈕
+            if !(isEditing && verticalSizeClass == .compact) {
+                Button {
+                    startCapture()
+                } label: {
+                    PrimaryLabel(title: "開始擷取")
+                }
+                .primaryButton()
+                .disabled(!canStart)
             }
-            .primaryButton()
-            .disabled(!canStart)
         }
         .navigationTitle("設定區間")
         .navigationBarTitleDisplayMode(.inline)
@@ -107,6 +118,13 @@ struct EditorScreen: View {
         }
     }
 
+    private var canPlay: Bool {
+        session.config.range.lowerBound < session.config.range.upperBound
+            && (!model.isSeeking || model.isPlaying)
+            && !model.isDragging
+            && !model.previewFailed
+    }
+
     private var playButton: some View {
         Button {
             model.togglePlay(in: session.config.range)
@@ -119,12 +137,8 @@ struct EditorScreen: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(
-            session.config.range.lowerBound >= session.config.range.upperBound
-            || (model.isSeeking && !model.isPlaying)
-            || model.isDragging
-            || model.previewFailed
-        )
+        .disabled(!canPlay)
+        .opacity(canPlay ? 1 : 0.4)
         .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
     }
 

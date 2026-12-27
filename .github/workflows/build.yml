@@ -24,7 +24,8 @@ jobs:
         run: |
           mkdir -p /tmp/screenshots
           (while sleep 0.2; do for r in /tmp/screenshots/*.request; do
-            [ -e "$r" ] && xcrun simctl io "iPhone 17" screenshot "${r%.request}.png" || true; rm -f "$r"; done; done) &
+            [ -e "$r" ] && xcrun simctl io "iPhone 17" screenshot "${r%.request}.png" && rm -f "$r"; done || true; done) &
+          trap "kill $!" EXIT
           xcodebuild test \
             -project FrameCap.xcodeproj \
             -scheme FrameCap \
@@ -36,6 +37,7 @@ jobs:
         with:
           name: screenshots
           path: /tmp/screenshots/*.png
+          if-no-files-found: error
   ipa:
     runs-on: macos-26
     timeout-minutes: 30

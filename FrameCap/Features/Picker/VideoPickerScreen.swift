@@ -31,7 +31,7 @@ struct VideoPickerScreen: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
-        .defaultScrollAnchor(.center)
+        .defaultScrollAnchor(.center, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
         .bottomAction {
             if isLoading {

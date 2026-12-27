@@ -8,6 +8,7 @@ struct PrimaryLabel: View {
     var body: some View {
         Text(title)
             .font(.headline)
+            .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? .black : .white.opacity(0.85))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -20,7 +21,8 @@ extension View {
         if #available(iOS 26, *) {
             glassEffect(.regular, in: shape)
         } else {
-            background(.ultraThinMaterial, in: shape)
+            // 材質在亮色畫格上會變淺，墊一層黑色讓白字看得清楚
+            background(.black.opacity(0.4), in: shape).background(.ultraThinMaterial, in: shape)
         }
     }
 
