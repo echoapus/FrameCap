@@ -1,5 +1,6 @@
 import AVFoundation
 import PhotosUI
+import SwiftUI
 
 enum ImportError: Error { case loadFailed, unusable }
 
