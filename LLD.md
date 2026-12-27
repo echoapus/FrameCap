@@ -437,3 +437,28 @@ struct PhotoLibraryStore {
 | 在 Result 呼叫 `cancelCapture()` 或 `systemNavigated(to: [.editor])` | 保留 | 保留，`path` 不變 |
 
 實機整合測試依 `plan.md` §7 步驟 2；另加：影像軌比音訊短、可變幀率影片、取消後立即重抽、最後一張完成時按取消、匯入中取消後改選另一支、抽取與儲存中嘗試滑動返回、拒絕圖庫權限。
+
+## 12. 分工與共用介面
+
+核心與畫面分開實作，只透過下列介面銜接。任一方需要改介面時先改這裡。
+
+| 部分 | 檔案 |
+|---|---|
+| 核心 | `Models/`、`Services/`、`App/AppModel.swift`（含 `Route`、`Session`）、`Features/Picker/Movie.swift`、`PrivacyInfo.xcprivacy`、`FrameCapTests/`、`FrameCap.xcodeproj` |
+| 畫面 | `App/FrameCapApp.swift`（含 `RootView`）、`Features/` 其餘檔案 |
+
+畫面使用的核心介面（其餘型別見 §2、§6、§8、§10）：
+
+```swift
+AppModel()                                                       // 由 FrameCapApp 以 @State 持有，用 .environment(app) 傳遞
+CaptureTimes.count(_:in:)
+VideoImportService().load(_:) async throws -> SourceVideo        // 拋 ImportError 或 CancellationError
+FrameExtractionService.hasSpace(for: CGSize, count: Int) -> Bool
+PhotoLibraryStore().save(_:) async throws(SaveError)
+actor ImageLoader { func load(_ url: URL, maxPixel: Int) -> CGImage? }   // 已取消或失敗時回傳 nil
+TempFiles.removeAll()                                            // FrameCapApp.init 呼叫一次
+TempFiles.remove(_:)                                             // Picker 丟棄晚到的複本
+```
+
+- 專案：手寫 `FrameCap.xcodeproj`，用 Xcode 16 以上的同步資料夾（`PBXFileSystemSynchronizedRootGroup`），新增檔案不需改專案檔。App target `FrameCap`、測試 target `FrameCapTests`、共用 scheme；iPhone、iOS 18.0；bundle id 暫用 `com.example.FrameCap`。
+- 介面文字直接寫繁體中文，不做多語系。
