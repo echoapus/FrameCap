@@ -10,35 +10,52 @@ struct VideoPickerScreen: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(spacing: 20) {
-            if isLoading {
-                ProgressView("正在載入影片…")
-                Button("取消", role: .cancel) {
-                    cancelImport()
+        ScrollView {
+            VStack(spacing: 28) {
+                FrameStackArt()
+
+                if isLoading {
+                    ProgressView("正在載入影片…")
+                        .controlSize(.large)
+                } else {
+                    VStack(spacing: 10) {
+                        Text("從影片擷取畫格")
+                            .font(.largeTitle.bold())
+                        Text("選一段區間，一次最多 \(CaptureTimes.maxCount) 張，挑好再存到「照片」")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
                 }
-                .buttonStyle(.bordered)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center)
+        .scrollBounceBehavior(.basedOnSize)
+        .bottomAction {
+            if isLoading {
+                Button(role: .cancel) {
+                    cancelImport()
+                } label: {
+                    Text("取消")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .secondaryButton()
             } else {
-                Image(systemName: "film.stack")
-                    .font(.system(size: 48))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-
-                Text("選擇影片以抽取畫格")
-                    .font(.headline)
-
                 PhotosPicker(
                     selection: $selectedItem,
                     matching: .videos,
                     preferredItemEncoding: .current
                 ) {
-                    Label("選擇影片", systemImage: "photo.on.rectangle")
-                        .padding(.horizontal, 8)
+                    PrimaryLabel(title: "選擇影片")
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryButton()
             }
         }
-        .padding()
         .navigationTitle("FrameCap")
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: selectedItem) { _, newItem in
             guard let item = newItem else { return }
             // 立即清空選取，才能重複選取同一支影片
@@ -100,5 +117,30 @@ struct VideoPickerScreen: View {
         importTask?.cancel()
         importTask = nil
         isLoading = false
+    }
+}
+
+/// 與 App 圖示相同的畫格堆疊。
+private struct FrameStackArt: View {
+    var body: some View {
+        ZStack {
+            card.foregroundStyle(.white.opacity(0.18)).offset(x: 28, y: -28)
+            card.foregroundStyle(.white.opacity(0.42))
+            card.foregroundStyle(Color.accentColor.gradient)
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 34))
+                        .foregroundStyle(.black)
+                }
+                .shadow(color: .black.opacity(0.4), radius: 12)
+                .offset(x: -28, y: 28)
+        }
+        .padding(28)
+        .accessibilityHidden(true)
+    }
+
+    private var card: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .frame(width: 150, height: 114)
     }
 }

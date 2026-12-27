@@ -106,7 +106,12 @@ struct IntervalConfigSection: View {
                 .font(.subheadline)
                 .foregroundStyle((1...CaptureTimes.maxCount).contains(plannedCount) ? Color.secondary : Color.red)
 
-            Toggle("時間碼浮水印", isOn: $config.watermark)
+            Divider()
+
+            Toggle(isOn: $config.watermark) {
+                Text("時間碼浮水印")
+                Text("在右下角加上影片時間")
+            }
         }
         .toolbar {
             // 數字鍵盤沒有 Return 鍵

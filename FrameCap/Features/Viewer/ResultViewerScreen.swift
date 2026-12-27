@@ -9,8 +9,8 @@ struct ResultViewerScreen: View {
     @State private var model: ResultViewerModel
     @State private var gridWidth: CGFloat = 0
 
-    init(result: ExtractionResult) {
-        _model = State(initialValue: ResultViewerModel(result: result))
+    init(model: ResultViewerModel) {
+        _model = State(initialValue: model)
     }
 
     private let columns = [GridItem(.adaptive(minimum: 110), spacing: 2)]
@@ -78,24 +78,16 @@ struct ResultViewerScreen: View {
                 }
                 .disabled(model.isSaving)
             }
-            ToolbarItemGroup(placement: .bottomBar) {
-                Spacer()
-                Button {
-                    model.save(app: app)
-                } label: {
-                    if model.isSaving {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("正在儲存…")
-                        }
-                    } else {
-                        Text("儲存 (\(model.selectedCount))")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.selectedCount == 0 || model.isSaving)
-                Spacer()
+        }
+        .bottomAction {
+            Button {
+                model.save(app: app)
+            } label: {
+                PrimaryLabel(title: model.isSaving ? "正在儲存…"
+                             : model.selectedCount == 0 ? "選取要儲存的畫格" : "儲存 \(model.selectedCount) 張")
             }
+            .primaryButton()
+            .disabled(model.selectedCount == 0 || model.isSaving)
         }
         .confirmationDialog(
             "確定要捨棄這次抽取的畫格嗎？",
@@ -188,31 +180,33 @@ private struct FrameThumbnailCell: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .overlay {
+                if isSelected {
+                    Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 Text(Timecode.string(frame.seconds))
                     .font(.caption2.monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 4)
-                    .background(.black.opacity(0.55))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .padding(6)
                     .allowsHitTesting(false)
             }
 
             Button(action: onToggleSelect) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.white)
-                    .background(
-                        Circle()
-                            .fill(isSelected ? Color.white : Color.black.opacity(0.35))
-                            .padding(2)
-                    )
+                    .foregroundStyle(isSelected ? .black : .white, Color.accentColor)
+                    .background(Circle().fill(.black.opacity(0.35)))
                     .padding(6)
                     .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                     .contentShape(Rectangle())
             }
-            .disabled(isSaving)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
@@ -220,6 +214,7 @@ private struct FrameThumbnailCell: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onTap() }
         .accessibilityAction(named: isSelected ? "取消勾選" : "勾選") { onToggleSelect() }
+        .disabled(isSaving)
         .task(id: maxPixel) {
             let loaded = await imageLoader.load(frame.url, maxPixel: maxPixel)
             if !Task.isCancelled {
@@ -233,7 +228,7 @@ private struct FrameThumbnailCell: View {
 }
 
 @MainActor
-private struct FullScreenPagerView: View {
+struct FullScreenPagerView: View {
     let model: ResultViewerModel
     @Environment(\.displayScale) private var displayScale
     @State private var currentID: CapturedFrame.ID?
@@ -256,7 +251,7 @@ private struct FullScreenPagerView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Color.black.ignoresSafeArea()
 
             ScrollView(.horizontal) {
@@ -288,52 +283,72 @@ private struct FullScreenPagerView: View {
             }
             .ignoresSafeArea()
 
-            HStack {
-                Button {
-                    model.activeFrameID = nil
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white, .black.opacity(0.5))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("關閉")
-
-                Spacer()
-
-                if let currentIndex {
-                    Text("\(currentIndex + 1) / \(model.result.frames.count)\n\(Timecode.string(model.result.frames[currentIndex].seconds))")
-                        .multilineTextAlignment(.center)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                Spacer()
-
-                if let currentID {
-                    let isSelected = model.selected.contains(currentID)
+            VStack {
+                HStack {
                     Button {
-                        model.toggle(currentID)
+                        model.activeFrameID = nil
                     } label: {
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.title2)
-                            .foregroundStyle(.white, isSelected ? Color.accentColor : Color.white)
-                            .padding(6)
-                            .background(.black.opacity(0.6), in: Circle())
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        Image(systemName: "xmark")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .glassSurface(in: Circle())
+                            .contentShape(Circle())
                     }
-                    .disabled(model.isSaving || scrolling)
-                    .accessibilityLabel(isSelected ? "取消勾選" : "勾選")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("關閉")
+
+                    Spacer()
+
+                    if let currentIndex {
+                        pill("\(currentIndex + 1) / \(model.result.frames.count)")
+                    }
+                }
+
+                Spacer()
+
+                // 勾選放在底部，單手瀏覽時按得到
+                if let currentIndex {
+                    let frame = model.result.frames[currentIndex]
+                    HStack {
+                        pill(Timecode.string(frame.seconds))
+                        Spacer()
+                        selectButton(frame.id)
+                    }
                 }
             }
             .padding()
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.monospacedDigit())
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .glassSurface(in: Capsule())
+    }
+
+    private func selectButton(_ id: CapturedFrame.ID) -> some View {
+        let isSelected = model.selected.contains(id)
+        return Button {
+            model.toggle(id)
+        } label: {
+            let label = Label(isSelected ? "已選取" : "選取", systemImage: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.headline)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 48)
+                .contentShape(Capsule())
+            if isSelected {
+                label.foregroundStyle(.black).background(Color.accentColor, in: Capsule())
+            } else {
+                label.foregroundStyle(.primary).glassSurface(in: Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isSaving || scrolling)
+        .accessibilityLabel(isSelected ? "取消勾選" : "勾選")
     }
 }
 

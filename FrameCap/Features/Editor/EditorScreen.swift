@@ -28,7 +28,7 @@ struct EditorScreen: View {
         return size.width / size.height
     }
 
-    private var playbackLayout: AnyLayout {
+    private var timeLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
     }
 
@@ -37,39 +37,26 @@ struct EditorScreen: View {
             VStack(spacing: 20) {
                 PlayerContainerView(player: model.player)
                     .aspectRatio(aspectRatio, contentMode: .fit)
-                    .frame(maxHeight: verticalSizeClass == .compact ? 160 : 340)
+                    .frame(maxWidth: .infinity, maxHeight: verticalSizeClass == .compact ? 160 : 340)
+                    .background(.black)
                     .overlay {
                         if model.previewFailed {
                             Text("無法預覽影片")
-                                .foregroundStyle(.white)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                VStack(spacing: 8) {
-                    playbackLayout {
-                        Button {
-                            model.togglePlay(in: session.config.range)
-                        } label: {
-                            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.title3)
-                                .frame(width: 44, height: 44)
-                        }
-                        .disabled(
-                            session.config.range.lowerBound >= session.config.range.upperBound
-                            || (model.isSeeking && !model.isPlaying)
-                            || model.isDragging
-                            || model.previewFailed
-                        )
-                        .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
-
-                        Spacer()
-
-                        Text("\(Timecode.string(session.config.range.lowerBound)) – \(Timecode.string(session.config.range.upperBound))")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(alignment: .bottomLeading) { playButton.padding(12) }
+                    .overlay(alignment: .bottomTrailing) {
+                        Text(Timecode.string(model.playhead))
+                            .font(.footnote.monospacedDigit())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassSurface(in: Capsule())
+                            .padding(12)
+                            .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
                     }
 
+                VStack(spacing: 10) {
                     RangeSlider(
                         range: $session.config.range,
                         bounds: session.video.start...session.video.lastFrame,
@@ -78,25 +65,33 @@ struct EditorScreen: View {
                         onDragChange: { model.dragChanged(to: $0) },
                         onDragEnd: { model.endDrag(at: $0) }
                     )
+
+                    timeLayout {
+                        Text("起點 \(Timecode.string(session.config.range.lowerBound))")
+                        Spacer(minLength: 0)
+                        Text("終點 \(Timecode.string(session.config.range.upperBound))")
+                    }
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 IntervalConfigSection(config: $session.config)
                     .padding()
-                    .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
-
-                Button {
-                    startCapture()
-                } label: {
-                    Text("開始抽取")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!canStart)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
+        .bottomAction {
+            Button {
+                startCapture()
+            } label: {
+                PrimaryLabel(title: "開始抽取")
+            }
+            .primaryButton()
+            .disabled(!canStart)
+        }
         .navigationTitle("設定區間")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -110,6 +105,27 @@ struct EditorScreen: View {
         } message: {
             Text("裝置剩餘空間不足，請釋放空間或減少抽取張數後再試")
         }
+    }
+
+    private var playButton: some View {
+        Button {
+            model.togglePlay(in: session.config.range)
+        } label: {
+            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                .font(.title3)
+                .foregroundStyle(.primary)
+                .frame(minWidth: 48, minHeight: 48)
+                .glassSurface(in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(
+            session.config.range.lowerBound >= session.config.range.upperBound
+            || (model.isSeeking && !model.isPlaying)
+            || model.isDragging
+            || model.previewFailed
+        )
+        .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
     }
 
     private func startCapture() {

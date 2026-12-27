@@ -17,13 +17,25 @@ jobs:
       - name: Start simulator
         timeout-minutes: 10
         run: until xcrun simctl bootstatus "iPhone 17" -b; do sleep 10; done
+      # ExtractionFlowTests asks for a screenshot by creating <name>.request and waits until it is gone.
       - name: Compile and run tests
-        run: >
-          xcodebuild test
-          -project FrameCap.xcodeproj
-          -scheme FrameCap
-          -destination 'platform=iOS Simulator,name=iPhone 17'
-          CODE_SIGNING_ALLOWED=NO
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: /tmp/screenshots
+        run: |
+          mkdir -p /tmp/screenshots
+          (while sleep 0.2; do for r in /tmp/screenshots/*.request; do
+            [ -e "$r" ] && xcrun simctl io "iPhone 17" screenshot "${r%.request}.png" || true; rm -f "$r"; done; done) &
+          xcodebuild test \
+            -project FrameCap.xcodeproj \
+            -scheme FrameCap \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: /tmp/screenshots/*.png
   ipa:
     runs-on: macos-26
     timeout-minutes: 30
