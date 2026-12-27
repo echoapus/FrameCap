@@ -228,7 +228,11 @@ enum Route: Hashable { case editor, capturing, result }
     /// NavigationStack 的 path binding 只透過這裡寫入（系統返回鍵與手勢）。
     func systemNavigated(to new: [Route]) { if path.last != .result { path = new } }
 
-    func close(savedCount: Int) { path = []; notice = "已儲存 \(savedCount) 張" }
+    func close(savedCount: Int) {
+        guard path.last == .result else { return }   // 存檔完成時使用者可能已離開
+        path = []
+        notice = "已儲存 \(savedCount) 張"
+    }
 
     private func leave(_ old: [Route]) {
         UIApplication.shared.isIdleTimerDisabled = path.last == .capturing   // 抽取時不自動鎖屏
@@ -262,8 +266,9 @@ enum Route: Hashable { case editor, capturing, result }
 
 - 區間存在 `session.config.range`；播放只更新 `playhead`，不改區間。
 - 拖把手：暫停播放，並以 `toleranceBefore/After: .zero` seek 到該把手位置，預覽才會與抽出的畫格一致。seek 進行中只記下最新目標，完成後若目標已變再送一次。
-- 按播放：`playhead` 不在區間內或已到終點時，從起點開始。以 `playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)` 限制終點；收到 `AVPlayerItem.didPlayToEndTimeNotification`（`object: playerItem`）時設 `isPlaying = false`。起訖點重合時停用播放。
-- periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；`isDragging` 時忽略，避免播放頭跳回舊位置。
+- 首次進入時以不帶回呼的 seek 移到影片起點（影像軌可能晚於音訊開始）。
+- 按播放：播放器實際位置（`currentTime()`）不在區間內或已到終點時，從起點開始。以 `playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)` 限制終點；收到 `AVPlayerItem.didPlayToEndTimeNotification`（`object: playerItem`）時設 `isPlaying = false`。另監聽 `AVPlayer.rateDidChangeNotification`（例如拔除耳機）與 `failedToPlayToEndTimeNotification`，讓 `isPlaying` 與播放器一致。起訖點重合時停用播放。
+- periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；只在播放中且沒有拖曳或 seek 時更新，避免播放頭跳回舊位置。
 - time observer 與播放結束通知（同樣 `queue: .main`）在 `onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
 - 按開始：先暫停播放器 → 空間不足則在 Editor 提示並停止 → `app.startCapture()`。
 - 兩個把手可重合（抽 1 張），不可交錯。每個把手有 VoiceOver 標籤，並支援 `accessibilityAdjustableAction`，每次 0.1 秒。
@@ -406,7 +411,7 @@ struct PhotoLibraryStore {
 - 全螢幕：用 `.fullScreenCover`，滑動不會觸發導航返回。水平 `ScrollView` + `LazyHStack(spacing: 0)`（加上 `.scrollTargetLayout()`，缺少時無法定位，也不會更新目前頁）+ `.containerRelativeFrame(.horizontal)` + `.scrollTargetBehavior(.paging)`；`.scrollPosition(id:)` 初值為點選的 frame id，同時決定目前勾選對象。上限為螢幕長邊像素。
 - `ImageLoader` 解碼前先檢查 `Task.isCancelled`，離屏的請求直接略過。
 - grid 圖片存在 cell 的 `@State`，`.task` 載入，寫回前再檢查 `Task.isCancelled`，`onDisappear` 設為 `nil`；不另做快取。
-- 全螢幕頁只在「目前頁或相鄰頁」時持有圖片：以此條件作為 `.task(id:)`，成立時載入，不成立時設為 `nil`，最多三張。
+- 全螢幕頁只在「目前頁或相鄰頁」時持有圖片：以此條件作為 `.task(id:)`，成立時載入，不成立或離屏時設為 `nil`，最多三張。
 
 ## 11. 測試
 
