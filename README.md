@@ -20,3 +20,7 @@ Early version. GitHub Actions builds the app and runs the unit tests in the simu
 ## Design documents (Traditional Chinese)
 
 [plan.md](plan.md) · [HLD.md](HLD.md) · [LLD.md](LLD.md)
+
+## License
+
+[MIT](LICENSE)
