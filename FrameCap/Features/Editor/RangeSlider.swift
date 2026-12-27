@@ -11,6 +11,10 @@ struct RangeSlider: View {
 
     @State private var isDraggingLower = false
     @State private var isDraggingUpper = false
+    @State private var lowerStartX: CGFloat?
+    @State private var upperStartX: CGFloat?
+    @GestureState private var isLowerGestureActive = false
+    @GestureState private var isUpperGestureActive = false
 
     private let handleWidth: CGFloat = 24
     private let trackHeight: CGFloat = 6
@@ -49,9 +53,17 @@ struct RangeSlider: View {
                     .zIndex(lowerOnTop ? 1 : 0)
                     .gesture(
                         DragGesture(minimumDistance: 0)
+                            .updating($isLowerGestureActive) { _, state, _ in
+                                state = true
+                            }
                             .onChanged { value in
+                                let originX = lowerStartX ?? lowerX
+                                if lowerStartX == nil {
+                                    lowerStartX = lowerX
+                                }
+                                let targetX = originX + value.translation.width
                                 let clamped = min(
-                                    max(timeValue(for: value.location.x, usableWidth: usableWidth), bounds.lowerBound),
+                                    max(timeValue(for: targetX, usableWidth: usableWidth), bounds.lowerBound),
                                     range.upperBound
                                 )
                                 range = clamped...range.upperBound
@@ -63,15 +75,25 @@ struct RangeSlider: View {
                                 }
                             }
                             .onEnded { value in
+                                let originX = lowerStartX ?? lowerX
+                                let targetX = originX + value.translation.width
                                 let clamped = min(
-                                    max(timeValue(for: value.location.x, usableWidth: usableWidth), bounds.lowerBound),
+                                    max(timeValue(for: targetX, usableWidth: usableWidth), bounds.lowerBound),
                                     range.upperBound
                                 )
                                 range = clamped...range.upperBound
+                                lowerStartX = nil
                                 isDraggingLower = false
                                 onDragEnd(clamped)
                             }
                     )
+                    .onChange(of: isLowerGestureActive) { _, active in
+                        if !active, isDraggingLower {
+                            lowerStartX = nil
+                            isDraggingLower = false
+                            onDragEnd(range.lowerBound)
+                        }
+                    }
                     .accessibilityElement()
                     .accessibilityLabel("起點")
                     .accessibilityValue(formattedSeconds(range.lowerBound))
@@ -86,18 +108,27 @@ struct RangeSlider: View {
                         @unknown default:
                             return
                         }
-                        range = next...range.upperBound
-                        onDragStart(next)
-                        onDragEnd(next)
+                        let value = abs(next - range.upperBound) < 1e-9 ? range.upperBound : next
+                        range = value...range.upperBound
+                        onDragStart(value)
+                        onDragEnd(value)
                     }
 
                 handleView(systemName: "chevron.right")
                     .position(x: upperX, y: geometry.size.height / 2)
                     .gesture(
                         DragGesture(minimumDistance: 0)
+                            .updating($isUpperGestureActive) { _, state, _ in
+                                state = true
+                            }
                             .onChanged { value in
+                                let originX = upperStartX ?? upperX
+                                if upperStartX == nil {
+                                    upperStartX = upperX
+                                }
+                                let targetX = originX + value.translation.width
                                 let clamped = max(
-                                    min(timeValue(for: value.location.x, usableWidth: usableWidth), bounds.upperBound),
+                                    min(timeValue(for: targetX, usableWidth: usableWidth), bounds.upperBound),
                                     range.lowerBound
                                 )
                                 range = range.lowerBound...clamped
@@ -109,15 +140,25 @@ struct RangeSlider: View {
                                 }
                             }
                             .onEnded { value in
+                                let originX = upperStartX ?? upperX
+                                let targetX = originX + value.translation.width
                                 let clamped = max(
-                                    min(timeValue(for: value.location.x, usableWidth: usableWidth), bounds.upperBound),
+                                    min(timeValue(for: targetX, usableWidth: usableWidth), bounds.upperBound),
                                     range.lowerBound
                                 )
                                 range = range.lowerBound...clamped
+                                upperStartX = nil
                                 isDraggingUpper = false
                                 onDragEnd(clamped)
                             }
                     )
+                    .onChange(of: isUpperGestureActive) { _, active in
+                        if !active, isDraggingUpper {
+                            upperStartX = nil
+                            isDraggingUpper = false
+                            onDragEnd(range.upperBound)
+                        }
+                    }
                     .accessibilityElement()
                     .accessibilityLabel("終點")
                     .accessibilityValue(formattedSeconds(range.upperBound))
@@ -132,9 +173,10 @@ struct RangeSlider: View {
                         @unknown default:
                             return
                         }
-                        range = range.lowerBound...next
-                        onDragStart(next)
-                        onDragEnd(next)
+                        let value = abs(next - range.lowerBound) < 1e-9 ? range.lowerBound : next
+                        range = range.lowerBound...value
+                        onDragStart(value)
+                        onDragEnd(value)
                     }
             }
         }

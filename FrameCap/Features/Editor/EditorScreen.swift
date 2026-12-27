@@ -17,7 +17,7 @@ struct EditorScreen: View {
     }
 
     private var canStart: Bool {
-        (1...500).contains(plannedCount)
+        (1...CaptureTimes.maxCount).contains(plannedCount)
     }
 
     private var aspectRatio: CGFloat {
@@ -43,7 +43,11 @@ struct EditorScreen: View {
                                 .font(.title3)
                                 .frame(width: 36, height: 36)
                         }
-                        .disabled(session.config.range.lowerBound >= session.config.range.upperBound)
+                        .disabled(
+                            session.config.range.lowerBound >= session.config.range.upperBound
+                            || model.isSeeking
+                            || model.isDragging
+                        )
                         .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
 
                         Spacer()
@@ -106,7 +110,7 @@ struct EditorScreen: View {
 
     private func formatTime(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "00:00.0" }
-        let totalTenths = Int((seconds * 10).rounded())
+        guard let totalTenths = Int(exactly: (seconds * 10).rounded()) else { return "--:--.-" }
         let tenths = totalTenths % 10
         let totalSeconds = totalTenths / 10
         let secs = totalSeconds % 60

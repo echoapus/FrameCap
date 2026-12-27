@@ -38,14 +38,15 @@ struct ResultViewerScreen: View {
 
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 2) {
-                    ForEach(model.result.frames) { frame in
+                    ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
                         FrameThumbnailCell(
+                            index: index,
                             frame: frame,
                             isSelected: model.selected.contains(frame.id),
                             isSaving: model.isSaving,
                             maxPixel: cellMaxPixel,
                             imageLoader: model.imageLoader,
-                            onTap: { model.activeFrameID = frame.id },
+                            onTap: { if !model.isSaving { model.activeFrameID = frame.id } },
                             onToggleSelect: { model.toggle(frame.id) }
                         )
                     }
@@ -151,6 +152,7 @@ struct ResultViewerScreen: View {
 
 @MainActor
 private struct FrameThumbnailCell: View {
+    let index: Int
     let frame: CapturedFrame
     let isSelected: Bool
     let isSaving: Bool
@@ -163,18 +165,21 @@ private struct FrameThumbnailCell: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Color.secondary.opacity(0.15)
-                .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    if let image {
-                        Image(decorative: image, scale: 1, orientation: .up)
-                            .resizable()
-                            .scaledToFill()
+            Button(action: onTap) {
+                Color.secondary.opacity(0.15)
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if let image {
+                            Image(decorative: image, scale: 1, orientation: .up)
+                                .resizable()
+                                .scaledToFill()
+                        }
                     }
-                }
-                .clipped()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onTap)
+                    .clipped()
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("檢視第 \(index + 1) 張")
 
             Button(action: onToggleSelect) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -188,7 +193,8 @@ private struct FrameThumbnailCell: View {
                     .padding(6)
             }
             .disabled(isSaving)
-            .accessibilityLabel(isSelected ? "已勾選畫格" : "未勾選畫格")
+            .accessibilityLabel("第 \(index + 1) 張")
+            .accessibilityValue(isSelected ? "已勾選" : "未勾選")
         }
         .task(id: maxPixel) {
             let loaded = await imageLoader.load(frame.url, maxPixel: maxPixel)
@@ -208,6 +214,7 @@ private struct FullScreenPagerView: View {
     @Environment(\.displayScale) private var displayScale
     @State private var currentID: CapturedFrame.ID?
     @State private var longEdge: CGFloat = 0
+    @State private var scrolling = false
 
     init(model: ResultViewerModel, initialID: CapturedFrame.ID?) {
         self.model = model
@@ -220,8 +227,8 @@ private struct FullScreenPagerView: View {
     }
 
     private var maxPixel: Int {
-        let points = longEdge > 0 ? longEdge : 844
-        return max(Int((points * displayScale).rounded()), 1)
+        guard longEdge > 0 else { return 0 }
+        return max(Int((longEdge * displayScale).rounded()), 1)
     }
 
     var body: some View {
@@ -246,6 +253,9 @@ private struct FullScreenPagerView: View {
             }
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $currentID)
+            .onScrollPhaseChange { _, phase in
+                scrolling = phase != .idle
+            }
             .ignoresSafeArea()
 
             HStack {
@@ -280,7 +290,7 @@ private struct FullScreenPagerView: View {
                             .font(.title2)
                             .foregroundStyle(isSelected ? Color.accentColor : Color.white)
                     }
-                    .disabled(model.isSaving)
+                    .disabled(model.isSaving || scrolling)
                     .accessibilityLabel(isSelected ? "取消勾選" : "勾選")
                 }
             }
@@ -308,8 +318,8 @@ private struct FullScreenPageCell: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: shouldLoad) {
-            guard shouldLoad else {
+        .task(id: shouldLoad ? maxPixel : 0) {
+            guard shouldLoad, maxPixel > 0 else {
                 image = nil
                 return
             }
@@ -317,6 +327,9 @@ private struct FullScreenPageCell: View {
             if !Task.isCancelled {
                 image = loaded
             }
+        }
+        .onDisappear {
+            image = nil
         }
     }
 }
