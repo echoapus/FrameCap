@@ -40,6 +40,8 @@ final class AppModelTests: XCTestCase {
                 app.close(savedCount: 1)
             } else {
                 app.discardResult()
+                app.close(savedCount: 1)
+                XCTAssertNil(app.notice)
             }
             await app.cleanup?.value
             XCTAssertEqual(app.path, save ? [] : [.editor])

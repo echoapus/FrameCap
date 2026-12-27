@@ -60,7 +60,11 @@ enum Route: Hashable { case editor, capturing, result }
 
     func systemNavigated(to new: [Route]) { if path.last != .result { path = new } }
 
-    func close(savedCount: Int) { path = []; notice = "已儲存 \(savedCount) 張" }
+    func close(savedCount: Int) {
+        guard path.last == .result else { return }
+        path = []
+        notice = "已儲存 \(savedCount) 張"
+    }
 
     private func leave(_ old: [Route]) {
         UIApplication.shared.isIdleTimerDisabled = path.last == .capturing
