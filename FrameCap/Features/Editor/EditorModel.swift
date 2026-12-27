@@ -27,8 +27,8 @@ final class EditorModel {
 
     func startObserving() {
         if statusObserver == nil {
-            // KVO 可能在任意執行緒觸發
-            statusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            // KVO 可能在任意執行緒觸發；@Sendable 避免 closure 繼承 MainActor 而在背景執行緒閃退
+            statusObserver = playerItem.observe(\.status, options: [.initial, .new]) { @Sendable [weak self] item, _ in
                 guard item.status == .failed else { return }
                 Task { @MainActor [weak self] in
                     self?.previewFailed = true

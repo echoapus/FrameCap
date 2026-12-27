@@ -96,7 +96,7 @@ struct IntervalConfigSection: View {
                                 of: Locale.current.decimalSeparator ?? ".",
                                 with: "."
                             )
-                            if let parsed = Double(text) {
+                            if let parsed = Double(text), parsed.isFinite {
                                 config.mode = .interval(parsed)
                             } else {
                                 config.mode = .interval(0)
@@ -105,7 +105,7 @@ struct IntervalConfigSection: View {
                     Stepper("間隔秒數", value: Binding(
                         get: { seconds },
                         set: { newValue in
-                            let raw = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : newValue
+                            let raw = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : min(newValue, 3600)
                             let value = (raw * 1e9).rounded() / 1e9
                             config.mode = .interval(value)
                             intervalText = String(value)

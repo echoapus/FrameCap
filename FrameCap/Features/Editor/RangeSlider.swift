@@ -192,6 +192,6 @@ struct RangeSlider: View {
     }
 
     private func formattedSeconds(_ seconds: Double) -> String {
-        String(format: "%.3f 秒", seconds)
+        String(format: "%.3f 秒", (seconds * 1000).rounded() / 1000)
     }
 }
