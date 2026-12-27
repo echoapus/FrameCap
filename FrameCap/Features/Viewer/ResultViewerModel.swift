@@ -50,13 +50,14 @@ final class ResultViewerModel {
     }
 
     func save(app: AppModel) {
-        guard !isSaving, !selected.isEmpty else { return }
+        guard !isSaving, !selected.isEmpty, activeFrameID == nil else { return }
         let urls = selectedURLs
         exportState = .saving
         Task {
-            do {
+            do throws(SaveError) {
                 try await PhotoLibraryStore().save(urls)
                 exportState = .idle
+                activeFrameID = nil
                 app.close(savedCount: urls.count)
             } catch {
                 exportState = .failed(error)

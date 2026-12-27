@@ -3,21 +3,20 @@ import Observation
 
 @MainActor @Observable
 final class EditorModel {
-    let player: AVPlayer
-    private let playerItem: AVPlayerItem
+    private let videoURL: URL
+    @ObservationIgnored private lazy var playerItem = AVPlayerItem(url: videoURL)
+    @ObservationIgnored lazy var player = AVPlayer(playerItem: playerItem)
     private(set) var playhead: Double
     private(set) var isPlaying = false
     var isDragging = false
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
-    private var isSeeking = false
+    private(set) var isSeeking = false
     private var pendingSeekTime: Double?
 
     init(video: SourceVideo) {
-        let item = AVPlayerItem(url: video.url)
-        self.playerItem = item
-        self.player = AVPlayer(playerItem: item)
+        self.videoURL = video.url
         self.playhead = video.start
     }
 
@@ -26,7 +25,7 @@ final class EditorModel {
             let interval = CMTime(seconds: 1.0 / 30.0, preferredTimescale: 600)
             timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
                 MainActor.assumeIsolated {
-                    guard let self, !self.isDragging else { return }
+                    guard let self, !self.isDragging, !self.isSeeking else { return }
                     self.playhead = time.seconds
                 }
             }
@@ -78,6 +77,7 @@ final class EditorModel {
             pause()
             return
         }
+        guard !isSeeking, !isDragging else { return }
         guard range.upperBound > range.lowerBound else { return }
         playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)
 
@@ -86,9 +86,17 @@ final class EditorModel {
             let start = CMTime(seconds: range.lowerBound, preferredTimescale: 90_000)
             playhead = range.lowerBound
             isPlaying = true
+            isSeeking = true
             player.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
                 Task { @MainActor [weak self] in
-                    guard let self, self.isPlaying, finished else { return }
+                    guard let self else { return }
+                    self.isSeeking = false
+                    if let next = self.pendingSeekTime {
+                        self.pendingSeekTime = nil
+                        self.performSeek(to: next)
+                        return
+                    }
+                    guard self.isPlaying, finished else { return }
                     self.player.play()
                 }
             }
@@ -122,7 +130,9 @@ final class EditorModel {
                 self.isSeeking = false
                 if let next = self.pendingSeekTime {
                     self.pendingSeekTime = nil
-                    self.performSeek(to: next)
+                    if next != seconds {
+                        self.performSeek(to: next)
+                    }
                 }
             }
         }

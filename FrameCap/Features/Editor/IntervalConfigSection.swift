@@ -71,13 +71,14 @@ struct IntervalConfigSection: View {
                                 config.mode = .count(0)
                             }
                         }
-                    Stepper("", value: Binding(
-                        get: { min(max(n, 1), 500) },
+                    Stepper("張數", value: Binding(
+                        get: { n },
                         set: { newValue in
-                            config.mode = .count(newValue)
-                            countText = "\(newValue)"
+                            let value = n < 1 ? 1 : n > CaptureTimes.maxCount ? CaptureTimes.maxCount : newValue
+                            config.mode = .count(value)
+                            countText = "\(value)"
                         }
-                    ), in: 1...500)
+                    ), in: 1...CaptureTimes.maxCount)
                     .labelsHidden()
                 }
 
@@ -91,27 +92,32 @@ struct IntervalConfigSection: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
                         .onChange(of: intervalText) { _, newValue in
-                            if let parsed = Double(newValue) {
+                            let text = newValue.replacingOccurrences(
+                                of: Locale.current.decimalSeparator ?? ".",
+                                with: "."
+                            )
+                            if let parsed = Double(text) {
                                 config.mode = .interval(parsed)
                             } else {
                                 config.mode = .interval(0)
                             }
                         }
-                    Stepper("", value: Binding(
-                        get: { max(seconds, 0.1) },
+                    Stepper("間隔秒數", value: Binding(
+                        get: { seconds },
                         set: { newValue in
                             let rounded = (newValue * 10).rounded() / 10
-                            config.mode = .interval(rounded)
-                            intervalText = String(format: "%.1f", rounded)
+                            let value = seconds < CaptureTimes.minInterval ? CaptureTimes.minInterval : rounded
+                            config.mode = .interval(value)
+                            intervalText = String(format: "%.1f", value)
                         }
-                    ), in: 0.1...3600, step: 0.1)
+                    ), in: CaptureTimes.minInterval...3600, step: 0.1)
                     .labelsHidden()
                 }
             }
 
             statusText
                 .font(.subheadline)
-                .foregroundStyle((1...500).contains(plannedCount) ? Color.secondary : Color.red)
+                .foregroundStyle((1...CaptureTimes.maxCount).contains(plannedCount) ? Color.secondary : Color.red)
 
             Toggle("時間戳浮水印", isOn: $config.watermark)
         }
@@ -120,8 +126,8 @@ struct IntervalConfigSection: View {
     private var statusText: Text {
         if plannedCount == 0 {
             Text("請輸入有效數值")
-        } else if plannedCount > 500 {
-            Text("上限 500 張")
+        } else if plannedCount > CaptureTimes.maxCount {
+            Text("上限 \(CaptureTimes.maxCount) 張")
         } else {
             Text("將產生 \(plannedCount) 張")
         }
