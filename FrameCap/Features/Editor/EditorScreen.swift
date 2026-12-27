@@ -45,7 +45,7 @@ struct EditorScreen: View {
                         }
                         .disabled(
                             session.config.range.lowerBound >= session.config.range.upperBound
-                            || model.isSeeking
+                            || (model.isSeeking && !model.isPlaying)
                             || model.isDragging
                         )
                         .accessibilityLabel(model.isPlaying ? "暫停" : "播放")
@@ -117,8 +117,8 @@ struct EditorScreen: View {
         let mins = (totalSeconds / 60) % 60
         let hours = totalSeconds / 3600
         if hours > 0 {
-            return String(format: "%d:%02d:%02d.%d", hours, mins, secs, tenths)
+            return String(format: "%ld:%02ld:%02ld.%ld", hours, mins, secs, tenths)
         }
-        return String(format: "%02d:%02d.%d", mins, secs, tenths)
+        return String(format: "%02ld:%02ld.%ld", mins, secs, tenths)
     }
 }

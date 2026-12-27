@@ -12,6 +12,8 @@ final class EditorModel {
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var rateObserver: NSObjectProtocol?
+    private var failedObserver: NSObjectProtocol?
     private(set) var isSeeking = false
     private var pendingSeekTime: Double?
 
@@ -25,7 +27,7 @@ final class EditorModel {
             let interval = CMTime(seconds: 1.0 / 30.0, preferredTimescale: 600)
             timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
                 MainActor.assumeIsolated {
-                    guard let self, !self.isDragging, !self.isSeeking else { return }
+                    guard let self, self.isPlaying, !self.isDragging, !self.isSeeking else { return }
                     self.playhead = time.seconds
                 }
             }
@@ -37,7 +39,35 @@ final class EditorModel {
                 queue: .main
             ) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.isPlaying = false
+                    guard let self else { return }
+                    self.isPlaying = false
+                    let end = self.playerItem.forwardPlaybackEndTime.seconds
+                    if end.isFinite {
+                        self.playhead = end
+                    }
+                }
+            }
+        }
+        if rateObserver == nil {
+            rateObserver = NotificationCenter.default.addObserver(
+                forName: AVPlayer.rateDidChangeNotification,
+                object: player,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.isSeeking else { return }
+                    self.isPlaying = self.player.rate != 0
+                }
+            }
+        }
+        if failedObserver == nil {
+            failedObserver = NotificationCenter.default.addObserver(
+                forName: AVPlayerItem.failedToPlayToEndTimeNotification,
+                object: playerItem,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.pause()
                 }
             }
         }
@@ -45,6 +75,7 @@ final class EditorModel {
 
     func stopObserving() {
         pause()
+        isDragging = false
         if let observer = timeObserver {
             player.removeTimeObserver(observer)
             timeObserver = nil
@@ -52,6 +83,14 @@ final class EditorModel {
         if let observer = endObserver {
             NotificationCenter.default.removeObserver(observer)
             endObserver = nil
+        }
+        if let observer = rateObserver {
+            NotificationCenter.default.removeObserver(observer)
+            rateObserver = nil
+        }
+        if let observer = failedObserver {
+            NotificationCenter.default.removeObserver(observer)
+            failedObserver = nil
         }
     }
 
@@ -81,8 +120,9 @@ final class EditorModel {
         guard range.upperBound > range.lowerBound else { return }
         playerItem.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 90_000)
 
+        let current = player.currentTime().seconds
         let epsilon = 1e-3
-        if playhead < range.lowerBound - epsilon || playhead >= range.upperBound - epsilon {
+        if !current.isFinite || current < range.lowerBound - epsilon || current >= range.upperBound - epsilon {
             let start = CMTime(seconds: range.lowerBound, preferredTimescale: 90_000)
             playhead = range.lowerBound
             isPlaying = true
@@ -96,7 +136,11 @@ final class EditorModel {
                         self.performSeek(to: next)
                         return
                     }
-                    guard self.isPlaying, finished else { return }
+                    guard finished else {
+                        self.isPlaying = false
+                        return
+                    }
+                    guard self.isPlaying else { return }
                     self.player.play()
                 }
             }

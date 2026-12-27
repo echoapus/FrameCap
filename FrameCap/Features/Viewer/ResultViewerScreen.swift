@@ -60,6 +60,7 @@ struct ResultViewerScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("捨棄", role: .destructive) {
+                    guard !model.isSaving else { return }
                     model.showDiscardConfirm = true
                 }
                 .disabled(model.isSaving)
@@ -95,6 +96,7 @@ struct ResultViewerScreen: View {
             titleVisibility: .visible
         ) {
             Button("捨棄", role: .destructive) {
+                guard !model.isSaving else { return }
                 app.discardResult()
             }
             Button("取消", role: .cancel) {}

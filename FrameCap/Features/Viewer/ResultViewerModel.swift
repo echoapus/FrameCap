@@ -50,7 +50,7 @@ final class ResultViewerModel {
     }
 
     func save(app: AppModel) {
-        guard !isSaving, !selected.isEmpty, activeFrameID == nil else { return }
+        guard !isSaving, !selected.isEmpty, activeFrameID == nil, !showDiscardConfirm, app.path.last == .result else { return }
         let urls = selectedURLs
         exportState = .saving
         Task {
