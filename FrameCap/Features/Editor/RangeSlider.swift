@@ -57,15 +57,13 @@ struct RangeSlider: View {
                                 state = true
                             }
                             .onChanged { value in
+                                guard !isDraggingUpper else { return }
                                 let originX = lowerStartX ?? lowerX
                                 if lowerStartX == nil {
                                     lowerStartX = lowerX
                                 }
                                 let targetX = originX + value.translation.width
-                                let clamped = min(
-                                    max(timeValue(for: targetX, usableWidth: usableWidth), bounds.lowerBound),
-                                    range.upperBound
-                                )
+                                let clamped = clampedLower(timeValue(for: targetX, usableWidth: usableWidth))
                                 range = clamped...range.upperBound
                                 if !isDraggingLower {
                                     isDraggingLower = true
@@ -73,18 +71,6 @@ struct RangeSlider: View {
                                 } else {
                                     onDragChange(clamped)
                                 }
-                            }
-                            .onEnded { value in
-                                let originX = lowerStartX ?? lowerX
-                                let targetX = originX + value.translation.width
-                                let clamped = min(
-                                    max(timeValue(for: targetX, usableWidth: usableWidth), bounds.lowerBound),
-                                    range.upperBound
-                                )
-                                range = clamped...range.upperBound
-                                lowerStartX = nil
-                                isDraggingLower = false
-                                onDragEnd(clamped)
                             }
                     )
                     .onChange(of: isLowerGestureActive) { _, active in
@@ -108,7 +94,7 @@ struct RangeSlider: View {
                         @unknown default:
                             return
                         }
-                        let value = abs(next - range.upperBound) < 1e-9 ? range.upperBound : next
+                        let value = clampedLower(next)
                         range = value...range.upperBound
                         onDragStart(value)
                         onDragEnd(value)
@@ -122,15 +108,13 @@ struct RangeSlider: View {
                                 state = true
                             }
                             .onChanged { value in
+                                guard !isDraggingLower else { return }
                                 let originX = upperStartX ?? upperX
                                 if upperStartX == nil {
                                     upperStartX = upperX
                                 }
                                 let targetX = originX + value.translation.width
-                                let clamped = max(
-                                    min(timeValue(for: targetX, usableWidth: usableWidth), bounds.upperBound),
-                                    range.lowerBound
-                                )
+                                let clamped = clampedUpper(timeValue(for: targetX, usableWidth: usableWidth))
                                 range = range.lowerBound...clamped
                                 if !isDraggingUpper {
                                     isDraggingUpper = true
@@ -138,18 +122,6 @@ struct RangeSlider: View {
                                 } else {
                                     onDragChange(clamped)
                                 }
-                            }
-                            .onEnded { value in
-                                let originX = upperStartX ?? upperX
-                                let targetX = originX + value.translation.width
-                                let clamped = max(
-                                    min(timeValue(for: targetX, usableWidth: usableWidth), bounds.upperBound),
-                                    range.lowerBound
-                                )
-                                range = range.lowerBound...clamped
-                                upperStartX = nil
-                                isDraggingUpper = false
-                                onDragEnd(clamped)
                             }
                     )
                     .onChange(of: isUpperGestureActive) { _, active in
@@ -173,7 +145,7 @@ struct RangeSlider: View {
                         @unknown default:
                             return
                         }
-                        let value = abs(next - range.lowerBound) < 1e-9 ? range.lowerBound : next
+                        let value = clampedUpper(next)
                         range = range.lowerBound...value
                         onDragStart(value)
                         onDragEnd(value)
@@ -207,6 +179,16 @@ struct RangeSlider: View {
         guard total > 0 else { return bounds.lowerBound }
         let ratio = min(max(Double((x - handleWidth / 2) / usableWidth), 0), 1)
         return bounds.lowerBound + ratio * total
+    }
+
+    private func clampedLower(_ candidate: Double) -> Double {
+        let clamped = min(max(candidate, bounds.lowerBound), range.upperBound)
+        return abs(clamped - range.upperBound) < 1e-9 ? range.upperBound : clamped
+    }
+
+    private func clampedUpper(_ candidate: Double) -> Double {
+        let clamped = max(min(candidate, bounds.upperBound), range.lowerBound)
+        return abs(clamped - range.lowerBound) < 1e-9 ? range.lowerBound : clamped
     }
 
     private func formattedSeconds(_ seconds: Double) -> String {
