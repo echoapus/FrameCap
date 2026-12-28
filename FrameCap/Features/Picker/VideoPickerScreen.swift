@@ -9,6 +9,10 @@ struct VideoPickerScreen: View {
     @State private var importTask: Task<Void, Never>?
     @State private var errorMessage: LocalizedStringKey?
 
+    private var title: Text {
+        Text("留下星星最美麗的樣子").bold()
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
@@ -19,8 +23,13 @@ struct VideoPickerScreen: View {
                         .controlSize(.large)
                 } else {
                     VStack(spacing: 10) {
-                        Text("從影片擷取畫格")
-                            .font(.largeTitle.bold())
+                        // 窄螢幕先縮小字級；都放不下（例如無障礙大字級）才用大字換行
+                        ViewThatFits(in: .horizontal) {
+                            title.font(.largeTitle)
+                            title.font(.title)
+                            title.font(.title2)
+                            title.font(.largeTitle)
+                        }
                         Text("選一段區間，一次最多 \(CaptureTimes.maxCount) 張\n挑好再存到「照片」")
                             .font(.body)
                             .foregroundStyle(.secondary)
