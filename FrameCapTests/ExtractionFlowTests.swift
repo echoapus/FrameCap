@@ -16,7 +16,7 @@ final class ExtractionFlowTests: XCTestCase {
         show(RootView().environment(app))
         try await screenshot("1-picker")
 
-        app.open(SourceVideo(url: url, start: 0, lastFrame: 89.0 / 30, pixelSize: size))
+        app.open(SourceVideo(url: url, start: 0, lastFrame: 2.999, pixelSize: size, fps: 30))
         try await screenshot("2-editor")
 
         app.session?.config.mode = .count(500)
@@ -26,8 +26,11 @@ final class ExtractionFlowTests: XCTestCase {
         try await wait(300) { app.path.last != .capturing }
         XCTAssertNil(app.notice)
         let result = try XCTUnwrap(app.session?.result)
-        XCTAssertEqual(result.frames.count, 500)
-        guard result.frames.count == 500 else { return }
+        // 影片只有 90 格，其餘 410 次取樣都是重複
+        XCTAssertEqual(result.frames.count, 90)
+        guard result.frames.count == 90 else { return }
+        XCTAssertEqual(result.skippedCount, 410)
+        XCTAssertEqual(app.done, 500)
         XCTAssertEqual(result.failedCount, 0)
         XCTAssertEqual(try XCTUnwrap(result.frames.last).seconds, 89.0 / 30, accuracy: 0.001)
 
@@ -44,6 +47,31 @@ final class ExtractionFlowTests: XCTestCase {
         XCTAssertEqual(app.path, [.editor])
         show(RootView().environment(app).dynamicTypeSize(.accessibility3))
         try await screenshot("6-editor-large-text")
+
+        app.session?.config.mode = .interval(5.0 / 30)
+        app.session?.config.usesFrames = true
+        show(RootView().environment(app))
+        try await screenshot("7-editor-frames")
+    }
+
+    /// 23.976 fps 的畫格邊界不是 1/90000 秒的整數倍，最容易取到前一格。
+    @MainActor
+    func testEveryFrameIntervalReturnsEachFrameOnce() async throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let size = CGSize(width: 320, height: 240)
+        try await makeVideo(at: url, size: size, frames: 48, frameDuration: CMTime(value: 1001, timescale: 24_000))
+
+        let track = try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first
+        let (range, rate) = try await XCTUnwrap(track).load(.timeRange, .nominalFrameRate)
+        let fps = try XCTUnwrap(VideoImportService.frameRate(rate))
+        let video = SourceVideo(url: url, start: 0, lastFrame: range.end.seconds - 0.001, pixelSize: size, fps: fps)
+        let config = CaptureConfig(range: 0...video.lastFrame, mode: .interval(1 / fps))
+        let result = try await FrameExtractionService().extract(video, config) { _ in }
+        defer { TempFiles.remove(result.directory) }
+        XCTAssertEqual(result.frames.count, 48)
+        XCTAssertEqual(result.skippedCount, 0)
+        XCTAssertEqual(result.failedCount, 0)
     }
 
     @MainActor
@@ -71,12 +99,14 @@ final class ExtractionFlowTests: XCTestCase {
     }
 
     @MainActor
-    private func makeVideo(at url: URL, size: CGSize, frames: Int) async throws {
+    private func makeVideo(at url: URL, size: CGSize, frames: Int,
+                           frameDuration: CMTime = CMTime(value: 1, timescale: 30)) async throws {
         let width = Int(size.width), height = Int(size.height)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height
         ])
+        input.mediaTimeScale = frameDuration.timescale
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height
@@ -101,11 +131,13 @@ final class ExtractionFlowTests: XCTestCase {
             context.setFillColor(UIColor.white.cgColor)
             context.fillEllipse(in: CGRect(x: progress * (size.width - 800), y: 680, width: 800, height: 800))
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)) else {
+            guard adaptor.append(buffer, withPresentationTime: CMTimeMultiply(frameDuration, multiplier: Int32(index))) else {
                 throw writer.error ?? CocoaError(.fileWriteUnknown)
             }
         }
         input.markAsFinished()
+        // 影格沒有長度資訊，明確指定結尾，最後一格才有完整長度
+        writer.endSession(atSourceTime: CMTimeMultiply(frameDuration, multiplier: Int32(frames)))
         await withCheckedContinuation { done in writer.finishWriting { done.resume() } }
         XCTAssertEqual(writer.status, .completed)
     }

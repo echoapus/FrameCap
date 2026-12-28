@@ -32,18 +32,26 @@ struct FrameExtractionService {
         do {
             var frames: [CapturedFrame] = []
             var failed = 0
+            var skipped = 0
+            var last: CMTime?
             for (i, t) in times.enumerated() {
                 try Task.checkCancellation()
                 do {
+                    // 多加一個刻度：換算誤差落在畫格邊界前會取到前一格
                     let (image, actual) = try await generator.image(
-                        at: CMTime(seconds: t, preferredTimescale: 90_000))
+                        at: CMTime(seconds: t + 1 / 90_000, preferredTimescale: 90_000))
                     try Task.checkCancellation()
-                    let url = dir.appending(path: "\(UUID().uuidString).jpg")
-                    try autoreleasepool {
-                        try write(config.watermark
-                                  ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
+                    if actual == last {
+                        skipped += 1
+                    } else {
+                        let url = dir.appending(path: "\(UUID().uuidString).jpg")
+                        try autoreleasepool {
+                            try write(config.watermark
+                                      ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
+                        }
+                        frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
+                        last = actual
                     }
-                    frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
                 } catch let error as AVError
                     where [.operationInterrupted, .mediaServicesWereReset].contains(error.code) {
                     log("decode", error)
@@ -57,7 +65,7 @@ struct FrameExtractionService {
                 await onProgress(i + 1)
             }
             guard !frames.isEmpty else { throw ExtractionError.allFailed }
-            return ExtractionResult(directory: dir, frames: frames, failedCount: failed)
+            return ExtractionResult(directory: dir, frames: frames, failedCount: failed, skippedCount: skipped)
         } catch {
             TempFiles.remove(dir)
             throw error

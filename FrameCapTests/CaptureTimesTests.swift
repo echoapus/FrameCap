@@ -21,6 +21,7 @@ final class CaptureTimesTests: XCTestCase {
         XCTAssertEqual(last, 0.3, accuracy: 1e-9)
         XCTAssertLessThanOrEqual(last, 0.3)
         XCTAssertEqual(CaptureTimes.count(.interval(0.1), in: 100...100.3), 4)
+        XCTAssertEqual(CaptureTimes.count(.interval(1.0 / 30), in: 0...2.999), 90)
     }
 
     func testIntervalStopsBeforeEndWhenNotDivisible() {
@@ -30,13 +31,29 @@ final class CaptureTimesTests: XCTestCase {
 
     func testInvalidSettingsGiveNothing() {
         let modes: [CaptureMode] = [
-            .count(0), .count(-1), .interval(0), .interval(0.05), .interval(.nan), .interval(.infinity),
+            .count(0), .count(-1), .interval(0), .interval(0.0005), .interval(.nan), .interval(.infinity),
         ]
         for mode in modes {
             XCTAssertEqual(CaptureTimes.count(mode, in: 0...10), 0, "\(mode)")
             XCTAssertEqual(CaptureTimes.times(mode, in: 0...10), [], "\(mode)")
         }
         XCTAssertEqual(CaptureTimes.count(.count(3), in: 0...Double.infinity), 0)
+    }
+
+    func testDistinctCountIsLimitedByFrames() {
+        XCTAssertEqual(CaptureTimes.distinctCount(.count(500), in: 0...2.999, fps: 30), 90)
+        XCTAssertEqual(CaptureTimes.distinctCount(.count(10), in: 0...2.999, fps: 30), 10)
+        XCTAssertEqual(CaptureTimes.distinctCount(.count(500), in: 0...2.999, fps: nil), 500)
+        XCTAssertEqual(CaptureTimes.distinctCount(.count(0), in: 0...2.999, fps: 30), 0)
+    }
+
+    func testFrameRateRestoresExactNTSCRates() throws {
+        for (nominal, exact) in [(Float(24_000) / 1001, 24_000.0 / 1001), (Float(30_000) / 1001, 30_000.0 / 1001),
+                                 (Float(60_000) / 1001, 60_000.0 / 1001), (30, 30), (29.5, 29.5)] {
+            XCTAssertEqual(try XCTUnwrap(VideoImportService.frameRate(nominal)), exact, accuracy: 1e-12)
+        }
+        XCTAssertNil(VideoImportService.frameRate(0))
+        XCTAssertNil(VideoImportService.frameRate(.nan))
     }
 
     func testLimitIs500() {

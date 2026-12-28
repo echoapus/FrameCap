@@ -28,8 +28,15 @@ struct ResultViewerScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.result.failedCount > 0 {
-                Text("成功 \(model.result.frames.count)、失敗 \(model.result.failedCount)")
+            if model.result.failedCount > 0 || model.result.skippedCount > 0 {
+                VStack {
+                    if model.result.failedCount > 0 {
+                        Text("成功 \(model.result.frames.count)、失敗 \(model.result.failedCount)")
+                    }
+                    if model.result.skippedCount > 0 {
+                        Text("共 \(model.result.frames.count) 張，已略過重複畫格")
+                    }
+                }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)

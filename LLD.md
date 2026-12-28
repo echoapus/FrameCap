@@ -35,8 +35,9 @@ FrameCapTests/                 測試 target，與 FrameCap/ 同層，不可加�
 struct SourceVideo: Sendable {
     let url: URL
     let start: Double        // 影像軌起點（秒）
-    let lastFrame: Double    // 可請求的最後時間點（秒），以幀率估算；可變幀率影片可能比真正最後一格早
+    let lastFrame: Double    // 可請求的最後時間點（秒）：影像軌終點前 1 毫秒
     let pixelSize: CGSize    // 已套用 preferredTransform，寬高皆為正
+    var fps: Double?         // 平均幀率；讀不到時為 nil
 }
 
 enum CaptureMode: Equatable, Sendable { case count(Int), interval(Double) }
@@ -45,6 +46,7 @@ struct CaptureConfig: Sendable {
     var range: ClosedRange<Double>          // 初值：整段 start...lastFrame
     var mode: CaptureMode = .count(10)      // 切到間隔模式時初值 1 秒
     var watermark = false
+    var usesFrames = false                  // 間隔以「格」輸入
 }
 
 struct CapturedFrame: Identifiable, Sendable {
@@ -57,6 +59,7 @@ struct ExtractionResult: Sendable {
     let directory: URL
     let frames: [CapturedFrame]
     let failedCount: Int
+    var skippedCount = 0         // 與前一張是同一格而略過
 }
 
 enum ExportState: Equatable { case idle, saving, failed(SaveError) }
@@ -67,7 +70,7 @@ enum ExportState: Equatable { case idle, saving, failed(SaveError) }
 ```swift
 enum CaptureTimes {
     static let maxCount = 500
-    static let minInterval = 0.1
+    static let minInterval = 0.001
 
     /// 0 代表設定無效；大於 `maxCount` 代表超過上限（間隔模式最多回傳 `maxCount + 1`）。
     static func count(_ mode: CaptureMode, in range: ClosedRange<Double>) -> Int {
@@ -135,7 +138,7 @@ struct VideoImportService {
 4. 載入 `.timeRange, .nominalFrameRate, .naturalSize, .preferredTransform`。
 5. `pixelSize = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform).size`。用 `CGRect` 才會得到正的寬高；`CGSize.applying` 會讓直式影片出現負值。
 6. `start`、`end` 須有限且 `end > start`，寬高須有限且大於 0，否則 `.unusable`。
-7. `fps = 有限且 > 0 ? nominalFrameRate : 30`；`lastFrame = max(start, end − 1/fps)`。
+7. `fps = frameRate(nominalFrameRate)`：無效時為 nil，並把 Float 的 23.976 類數值還原成精確的 n × 1000/1001（平均值，用於換算、提示與空間估算）；`lastFrame = max(start, end − 0.001)`。
 8. 取得複本之後任何失敗或 `Task.isCancelled`，只刪除自己的複本再拋出。
 
 Picker：
@@ -279,9 +282,10 @@ enum Route: Hashable { case editor, capturing, result }
 - KVO 監聽 `playerItem.status`；`.failed` 時預覽區顯示「無法預覽影片」並停用播放，仍可抽取。
 - periodic time observer：間隔 1/30 秒、`queue: .main`、`[weak self]`，closure 內用 `MainActor.assumeIsolated` 更新 `playhead`；只在播放中且沒有拖曳或 seek 時更新，避免播放頭跳回舊位置。
 - time observer 與播放結束通知（同樣 `queue: .main`）在 `onAppear` 尚未註冊時才加入，`onDisappear` 暫停並移除。
-- 按開始：先暫停播放器 → 空間不足則在 Editor 提示並停止 → `app.startCapture()`。
+- 按開始：先暫停播放器 → 以 `CaptureTimes.distinctCount` 估算張數，空間不足則在 Editor 提示並停止 → `app.startCapture()`。
 - 兩個把手可重合（抽 1 張），不可交錯。每個把手有 VoiceOver 標籤，並支援 `accessibilityAdjustableAction`，每次 0.1 秒，另有前進／後退 10 秒的動作。觸控範圍往外側加寬到 44 pt。
-- 張數顯示「將產生 X 張」；無效或超過 500 時說明允許範圍與調整方式。切換模式保留各自上次輸入的數值；數字鍵盤上方有「完成」。
+- 讀得到幀率時，間隔可切換「秒／格」：`config.usesFrames` 記住單位，`mode` 一律存秒數（格數 ÷ 平均幀率）。可變幀率影片的「每 N 格」是近似值。單位選單放在數字後面。提示列只在兩種情況出現：以「格」輸入時顯示幀率與換算；取樣比畫格還密時說明重複會略過，不阻擋。
+- 張數顯示「將產生 X 張」；預計有重複時改為「約 X 張」（以平均幀率估算的區間格數）。擷取中只顯示百分比，因為取樣次數不等於最後張數；無效或超過 500 時說明允許範圍與調整方式。切換模式保留各自上次輸入的數值；數字鍵盤上方有「完成」。
 
 ## 8. 抽取 `FrameExtractionService`
 
@@ -310,18 +314,26 @@ struct FrameExtractionService {
         do {
             var frames: [CapturedFrame] = []
             var failed = 0
+            var skipped = 0
+            var last: CMTime?
             for (i, t) in times.enumerated() {
                 try Task.checkCancellation()
                 do {
+                    // 多加一個刻度：換算誤差落在畫格邊界前會取到前一格
                     let (image, actual) = try await generator.image(
-                        at: CMTime(seconds: t, preferredTimescale: 90_000))
+                        at: CMTime(seconds: t + 1 / 90_000, preferredTimescale: 90_000))
                     try Task.checkCancellation()
-                    let url = dir.appending(path: "\(UUID().uuidString).jpg")
-                    try autoreleasepool {
-                        try write(config.watermark
-                                  ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
+                    if actual == last {
+                        skipped += 1
+                    } else {
+                        let url = dir.appending(path: "\(UUID().uuidString).jpg")
+                        try autoreleasepool {
+                            try write(config.watermark
+                                      ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
+                        }
+                        frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
+                        last = actual
                     }
-                    frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
                 } catch let error as AVError
                     where [.operationInterrupted, .mediaServicesWereReset].contains(error.code) {
                     log("decode", error)
@@ -335,7 +347,7 @@ struct FrameExtractionService {
                 await onProgress(i + 1)
             }
             guard !frames.isEmpty else { throw ExtractionError.allFailed }
-            return ExtractionResult(directory: dir, frames: frames, failedCount: failed)
+            return ExtractionResult(directory: dir, frames: frames, failedCount: failed, skippedCount: skipped)
         } catch {
             TempFiles.remove(dir)          // 到這裡已沒有人在寫檔
             throw error
@@ -412,7 +424,7 @@ struct PhotoLibraryStore {
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
-- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」。
+- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，已略過重複畫格」。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 
@@ -436,7 +448,7 @@ struct PhotoLibraryStore {
 | `interval(1)`，5...5 | `[5]` |
 | `interval(0.1)`，0...0.3；100...100.3 | 4 張，最後一張不超過終點 |
 | `interval(1000)`，0...999.9995 | `[0]`，未滿一個間隔不多抽 |
-| `count(0)`、`interval(0.05)`、`interval(.nan)` | 空 |
+| `count(0)`、`interval(0.0005)`、`interval(.nan)` | 空 |
 | `count(500)`；`interval(0.1)`，0...49.9 | 500 張 |
 | `count(501)`，0...10 與 5...5；`interval(0.1)`，0...50；`interval(0.1)`，0...1e18 | count = 501，times 為空 |
 | `Timecode(59.9996)`、`(3661.5)`、`(-0.01)`、`(.nan)`、`(1e16)` | `00:01:00.000`、`01:01:01.500`、`00:00:00.000`、`00:00:00.000`、`99:59:59.999` |

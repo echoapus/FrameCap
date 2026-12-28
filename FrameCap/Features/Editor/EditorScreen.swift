@@ -90,7 +90,7 @@ struct EditorScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                IntervalConfigSection(config: $session.config, isEditing: $isEditing)
+                IntervalConfigSection(config: $session.config, fps: session.video.fps, isEditing: $isEditing)
                     .padding()
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
@@ -148,7 +148,8 @@ struct EditorScreen: View {
 
     private func startCapture() {
         model.pause()
-        guard FrameExtractionService.hasSpace(for: session.video.pixelSize, count: plannedCount) else {
+        let count = CaptureTimes.distinctCount(session.config.mode, in: session.config.range, fps: session.video.fps)
+        guard FrameExtractionService.hasSpace(for: session.video.pixelSize, count: count) else {
             spaceError = true
             return
         }
