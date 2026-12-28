@@ -1,6 +1,6 @@
 enum CaptureTimes {
     static let maxCount = 500
-    static let minInterval = 0.1
+    static let minInterval = 0.001
 
     /// 0 代表設定無效；大於 `maxCount` 代表超過上限（間隔模式最多回傳 `maxCount + 1`）。
     static func count(_ mode: CaptureMode, in range: ClosedRange<Double>) -> Int {
@@ -17,6 +17,14 @@ enum CaptureTimes {
             // 先夾限再轉 Int：損毀影片的極大片長會讓 Int(_:) 當掉。
             return Int(min(steps, Double(maxCount))) + 1
         }
+    }
+
+    /// 重複的畫格會略過；以平均幀率估算實際張數。
+    static func distinctCount(_ mode: CaptureMode, in range: ClosedRange<Double>, fps: Double?) -> Int {
+        let planned = count(mode, in: range)
+        guard let fps else { return planned }
+        let available = count(.interval(1 / fps), in: range)
+        return available > 0 ? min(planned, available) : planned
     }
 
     /// 設定無效或超過上限時回傳空陣列。

@@ -5,4 +5,5 @@ struct SourceVideo: Sendable {
     let start: Double
     let lastFrame: Double
     let pixelSize: CGSize
+    var fps: Double?
 }

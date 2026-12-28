@@ -8,10 +8,10 @@ final class LocalizationTests: XCTestCase {
 
     func testEveryLanguageIsBundled() throws {
         let expected = [
-            "zh-Hant": ["取消", "間隔至少 0.1 秒", "1.500 秒"],
-            "en": ["Cancel", "The interval must be at least 0.1 seconds", "1.500 sec"],
-            "ja": ["キャンセル", "間隔は0.1秒以上にしてください", "1.500秒"],
-            "ko": ["취소", "간격은 0.1초 이상이어야 합니다", "1.500초"]
+            "zh-Hant": ["取消", "間隔至少 0.001 秒", "1.500 秒"],
+            "en": ["Cancel", "The interval must be at least 0.001 seconds", "1.500 sec"],
+            "ja": ["キャンセル", "間隔は0.001秒以上にしてください", "1.500秒"],
+            "ko": ["취소", "간격은 0.001초 이상이어야 합니다", "1.500초"]
         ]
         for (language, texts) in expected {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), language)

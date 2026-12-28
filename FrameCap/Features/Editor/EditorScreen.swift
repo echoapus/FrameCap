@@ -56,14 +56,19 @@ struct EditorScreen: View {
                         HStack {
                             playButton
                             Spacer()
-                            Text(Timecode.string(model.playhead))
-                                .font(.footnote.monospacedDigit())
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .glassSurface(in: Capsule())
-                                .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                            HStack {
+                                Text(Timecode.string(model.playhead))
+                                    .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                                if let fps = session.video.fps {
+                                    Text(verbatim: "\(fps.formatted(.number.precision(.fractionLength(0...2)))) fps")
+                                }
+                            }
+                            .font(.footnote.monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassSurface(in: Capsule())
                         }
                         .padding(12)
                         // 疊在影片上的控制項限制字級，避免互相遮住
@@ -90,7 +95,7 @@ struct EditorScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                IntervalConfigSection(config: $session.config, isEditing: $isEditing)
+                IntervalConfigSection(config: $session.config, fps: session.video.fps, isEditing: $isEditing)
                     .padding()
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
@@ -148,7 +153,8 @@ struct EditorScreen: View {
 
     private func startCapture() {
         model.pause()
-        guard FrameExtractionService.hasSpace(for: session.video.pixelSize, count: plannedCount) else {
+        let count = CaptureTimes.distinctCount(session.config.mode, in: session.config.range, fps: session.video.fps)
+        guard FrameExtractionService.hasSpace(for: session.video.pixelSize, count: count) else {
             spaceError = true
             return
         }
