@@ -56,14 +56,19 @@ struct EditorScreen: View {
                         HStack {
                             playButton
                             Spacer()
-                            Text(Timecode.string(model.playhead))
-                                .font(.footnote.monospacedDigit())
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .glassSurface(in: Capsule())
-                                .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                            HStack {
+                                Text(Timecode.string(model.playhead))
+                                    .accessibilityLabel("目前位置 \(Timecode.string(model.playhead))")
+                                if let fps = session.video.fps {
+                                    Text(verbatim: "\(fps.formatted(.number.precision(.fractionLength(0...2)))) fps")
+                                }
+                            }
+                            .font(.footnote.monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassSurface(in: Capsule())
                         }
                         .padding(12)
                         // 疊在影片上的控制項限制字級，避免互相遮住

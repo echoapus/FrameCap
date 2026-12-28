@@ -85,6 +85,16 @@ struct IntervalConfigSection: View {
                 }
 
             case .interval(let seconds):
+                if let fps {
+                    Picker("間隔單位", selection: Binding(
+                        get: { config.usesFrames },
+                        set: { switchUnit(toFrames: $0, from: seconds, fps: fps) }
+                    )) {
+                        Text("秒").tag(false)
+                        Text("格").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 rowLayout {
                     if config.usesFrames {
                         TextField("間隔格數", text: $framesText)
@@ -103,19 +113,7 @@ struct IntervalConfigSection: View {
                             .focused($isEditing)
                             .onChange(of: intervalText) { config.mode = .interval(enteredInterval) }
                     }
-                    if let fps {
-                        Picker("間隔單位", selection: Binding(
-                            get: { config.usesFrames },
-                            set: { switchUnit(toFrames: $0, from: seconds, fps: fps) }
-                        )) {
-                            Text("秒").tag(false)
-                            Text("格").tag(true)
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                    } else {
-                        Text("秒")
-                    }
+                    Text(config.usesFrames ? "格" : "秒")
                     Spacer()
                     if config.usesFrames {
                         Stepper("間隔格數", value: Binding(
