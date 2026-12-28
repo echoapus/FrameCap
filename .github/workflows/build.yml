@@ -8,6 +8,10 @@ permissions:
   contents: read
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone 17, iPad (A16)]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -16,7 +20,7 @@ jobs:
       # The simulator list can be empty right after the runner starts.
       - name: Start simulator
         timeout-minutes: 10
-        run: until xcrun simctl bootstatus "iPhone 17" -b; do sleep 10; done
+        run: until xcrun simctl bootstatus "${{ matrix.device }}" -b; do sleep 10; done
       # ExtractionFlowTests asks for a screenshot by creating <name>.request and waits until it is gone.
       - name: Compile and run tests
         env:
@@ -24,18 +28,18 @@ jobs:
         run: |
           mkdir -p /tmp/screenshots
           (while sleep 0.2; do for r in /tmp/screenshots/*.request; do
-            [ -e "$r" ] && xcrun simctl io "iPhone 17" screenshot "${r%.request}.png" && rm -f "$r"; done || true; done) &
+            [ -e "$r" ] && xcrun simctl io "${{ matrix.device }}" screenshot "${r%.request}.png" && rm -f "$r"; done || true; done) &
           trap "kill $!" EXIT
           xcodebuild test \
             -project FrameCap.xcodeproj \
             -scheme FrameCap \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination 'platform=iOS Simulator,name=${{ matrix.device }}' \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots ${{ matrix.device }}
           path: /tmp/screenshots/*.png
           if-no-files-found: error
   ipa:
@@ -43,7 +47,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Compile for iPhone
+      - name: Compile for iPhone and iPad
         run: >
           xcodebuild build
           -project FrameCap.xcodeproj

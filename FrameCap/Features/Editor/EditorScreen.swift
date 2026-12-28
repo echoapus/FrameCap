@@ -9,6 +9,7 @@ struct EditorScreen: View {
     @FocusState private var isEditing: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(session: Session) {
         self.session = session
@@ -29,6 +30,11 @@ struct EditorScreen: View {
         return size.width / size.height
     }
 
+    private var playerMaxHeight: CGFloat {
+        if verticalSizeClass == .compact { return 160 }
+        return horizontalSizeClass == .regular ? 480 : 340
+    }
+
     private var timeLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
     }
@@ -38,7 +44,7 @@ struct EditorScreen: View {
             VStack(spacing: 20) {
                 PlayerContainerView(player: model.player)
                     .aspectRatio(aspectRatio, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: verticalSizeClass == .compact ? 160 : 340)
+                    .frame(maxWidth: .infinity, maxHeight: playerMaxHeight)
                     .background(.black)
                     .overlay {
                         if model.previewFailed {

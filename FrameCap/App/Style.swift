@@ -47,6 +47,8 @@ extension View {
         safeAreaInset(edge: .bottom) {
             if isVisible {
                 action()
+                    .frame(maxWidth: 500)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                     .background {

@@ -1,6 +1,6 @@
 # FrameCap
 
-An iOS app that extracts up to 500 frames from a video, by count or by interval, with an optional timecode watermark, and saves the ones you pick to Photos. The interface is available in English, Japanese, Korean and Traditional Chinese, and follows the iPhone's language settings, falling back to English.
+An iPhone and iPad app that extracts up to 500 frames from a video, by count or by interval, with an optional timecode watermark, and saves the ones you pick to Photos. The interface is available in English, Japanese, Korean and Traditional Chinese, and follows the device's language settings, falling back to English.
 
 Requires iOS 18 or later and Xcode 26 or later. No third-party dependencies.
 
@@ -15,7 +15,7 @@ xcodebuild test -project FrameCap.xcodeproj -scheme FrameCap \
 
 ## Status
 
-Early version. GitHub Actions builds the app and runs the unit tests in the simulator. It has not been tested on a real iPhone yet.
+Early version. GitHub Actions builds the app and runs the unit tests in the simulator. It has not been tested on a real iPhone or iPad yet.
 
 ## Design documents (Traditional Chinese)
 
