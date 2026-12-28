@@ -878,31 +878,31 @@
         }
       }
     },
-    "從影片擷取畫格" : {
+    "留下星星最美麗的樣子" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capture Frames from Video"
+            "value" : "Keep the Stars at\nTheir Most Beautiful"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ビデオからフレームを切り出す"
+            "value" : "星のいちばん\n美しい姿を残そう"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비디오에서 프레임 추출"
+            "value" : "별의 가장 아름다운\n모습을 남기세요"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從影片擷取畫格"
+            "value" : "留下星星最美麗的樣子"
           }
         }
       }
