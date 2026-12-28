@@ -20,8 +20,11 @@ enum TempFiles {
         catch { log("remove", error) }
     }
 
+    /// 連同系統放在 tmp 與 Caches 的檔案一起清掉；iOS 需要時會自行重建。
     static func removeAll() {
-        remove(imports)
-        remove(sessions)
+        for directory in [URL.temporaryDirectory, .cachesDirectory] {
+            let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            files?.forEach(remove)
+        }
     }
 }

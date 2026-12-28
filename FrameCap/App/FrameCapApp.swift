@@ -12,6 +12,11 @@ struct FrameCapApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
+                // 直接關閉 App 時也清掉，不必等下次開啟；已被系統暫停時收不到通知，由 init 補清
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+                    // 結果頁可能正在存到「照片」，刪掉來源會讓儲存失敗，留給下次啟動清
+                    if app.path.last != .result { TempFiles.removeAll() }
+                }
         }
     }
 }
