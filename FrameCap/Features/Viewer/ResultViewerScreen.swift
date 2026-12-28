@@ -131,7 +131,7 @@ struct ResultViewerScreen: View {
         }
     }
 
-    private func saveErrorTitle(_ error: SaveError?) -> String {
+    private func saveErrorTitle(_ error: SaveError?) -> LocalizedStringKey {
         switch error {
         case .denied: "沒有「照片」權限"
         case .restricted: "無法存取「照片」"
@@ -139,7 +139,7 @@ struct ResultViewerScreen: View {
         }
     }
 
-    private func saveErrorMessage(_ error: SaveError) -> String {
+    private func saveErrorMessage(_ error: SaveError) -> LocalizedStringKey {
         switch error {
         case .denied:
             "需要「照片」加入權限才能儲存圖片，請前往「設定」開啟權限。"

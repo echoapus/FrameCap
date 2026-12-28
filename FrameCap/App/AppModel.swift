@@ -18,7 +18,7 @@ enum Route: Hashable { case editor, capturing, result }
     private(set) var session: Session?
     private(set) var done = 0
     private(set) var total = 0
-    var notice: String?
+    var notice: LocalizedStringResource?
     private var captureTask: Task<Void, Never>?
     private(set) var cleanup: Task<Void, Never>?
     var path: [Route] = [] { didSet { leave(oldValue) } }
@@ -81,7 +81,7 @@ enum Route: Hashable { case editor, capturing, result }
         cleanup = Task.detached { urls.forEach(TempFiles.remove) }
     }
 
-    private func message(for error: any Error) -> String {
+    private func message(for error: any Error) -> LocalizedStringResource {
         log("extract", error)
         switch error as? ExtractionError {
         case .writeFailed: return "無法寫入圖片，請確認儲存空間足夠後再試"

@@ -216,7 +216,7 @@ struct RangeSlider: View {
 
     private func formattedSeconds(_ seconds: Double) -> String {
         let ms = (seconds * 1000).rounded()
-        let rest = String(format: "%.3f 秒", ms.truncatingRemainder(dividingBy: 60_000) / 1000)
-        return ms < 60_000 ? rest : String(format: "%.0f 分 ", (ms / 60_000).rounded(.down)) + rest
+        let rest = String(localized: "\(ms.truncatingRemainder(dividingBy: 60_000) / 1000, specifier: "%.3f") 秒")
+        return ms < 60_000 ? rest : String(localized: "\((ms / 60_000).rounded(.down), specifier: "%.0f") 分 \(rest)")
     }
 }

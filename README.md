@@ -1,6 +1,6 @@
 # FrameCap
 
-An iOS app that extracts up to 500 frames from a video, by count or by interval, with an optional timecode watermark, and saves the ones you pick to Photos. The interface is in Traditional Chinese.
+An iOS app that extracts up to 500 frames from a video, by count or by interval, with an optional timecode watermark, and saves the ones you pick to Photos. The interface is available in English, Japanese, Korean and Traditional Chinese, and follows the iPhone's language settings, falling back to English.
 
 Requires iOS 18 or later and Xcode 26 or later. No third-party dependencies.
 
