@@ -7,7 +7,7 @@ struct VideoPickerScreen: View {
     @State private var selectedItem: PhotosPickerItem?
     @State private var isLoading = false
     @State private var importTask: Task<Void, Never>?
-    @State private var errorMessage: String?
+    @State private var errorMessage: LocalizedStringKey?
 
     var body: some View {
         ScrollView {

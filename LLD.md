@@ -186,7 +186,7 @@ enum Route: Hashable { case editor, capturing, result }
     private(set) var session: Session?
     private(set) var done = 0
     private(set) var total = 0
-    var notice: String?              // 抽取失敗、已儲存 n 張
+    var notice: LocalizedStringResource?  // 抽取失敗、已儲存 n 張
     private var captureTask: Task<Void, Never>?
     private(set) var cleanup: Task<Void, Never>?   // 測試用來等刪除完成
     var path: [Route] = [] { didSet { leave(oldValue) } }
@@ -476,4 +476,4 @@ TempFiles.remove(_:)                                             // Picker 丟�
 ```
 
 - 專案：手寫 `FrameCap.xcodeproj`，用 Xcode 16 以上的同步資料夾（`PBXFileSystemSynchronizedRootGroup`），新增檔案不需改專案檔。App target `FrameCap`、測試 target `FrameCapTests`、共用 scheme；iPhone、iOS 18.0；bundle id 暫用 `com.example.FrameCap`。
-- 介面文字直接寫繁體中文，不做多語系。
+- 介面支援繁體中文（來源語言）、英文、日文、韓文。使用者的語言都不支援時顯示英文（`developmentRegion = en`）。程式碼直接寫繁體中文當作 key，翻譯放在 `FrameCap/Localizable.xcstrings`；權限說明放在 `FrameCap/InfoPlist.xcstrings`。新增或修改文字時要同步更新翻譯。
