@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 黃底按鈕用黑字；停用時改用白字，疊在畫格上仍看得清楚。
 struct PrimaryLabel: View {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
