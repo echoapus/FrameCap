@@ -71,6 +71,18 @@ struct ResultViewerScreen: View {
                     model.showDiscardConfirm = true
                 }
                 .disabled(model.isSaving)
+                // iPad 的確認框是指向按鈕的浮動視窗，要掛在按鈕上
+                .confirmationDialog(
+                    "確定要捨棄這次擷取的畫格嗎？",
+                    isPresented: $model.showDiscardConfirm,
+                    titleVisibility: .visible
+                ) {
+                    Button("捨棄", role: .destructive) {
+                        guard !model.isSaving else { return }
+                        app.discardResult()
+                    }
+                    Button("取消", role: .cancel) {}
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(model.isAllSelected ? "取消全選" : "全選") {
@@ -88,17 +100,6 @@ struct ResultViewerScreen: View {
             }
             .primaryButton()
             .disabled(model.selectedCount == 0 || model.isSaving)
-        }
-        .confirmationDialog(
-            "確定要捨棄這次擷取的畫格嗎？",
-            isPresented: $model.showDiscardConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("捨棄", role: .destructive) {
-                guard !model.isSaving else { return }
-                app.discardResult()
-            }
-            Button("取消", role: .cancel) {}
         }
         .fullScreenCover(
             isPresented: Binding(

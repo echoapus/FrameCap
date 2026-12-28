@@ -162,7 +162,7 @@ enum TempFiles {
     static func newImportURL(ext: String) throws -> URL   // 需要時建立資料夾；ext 為空時用 mov
     static func newRunDirectory() throws -> URL
     static func remove(_ url: URL)                        // 失敗只記 log
-    static func removeAll()                               // 只刪 tmp/import 與 tmp/session；僅在 App 啟動時呼叫
+    static func removeAll()                               // 清空 tmp 與 Library/Caches；App 啟動與結束時呼叫；停在結果頁時結束不清，避免中斷存圖
 }
 ```
 
@@ -471,9 +471,9 @@ VideoImportService().load(_:) async throws -> SourceVideo        // 拋 ImportEr
 FrameExtractionService.hasSpace(for: CGSize, count: Int) -> Bool
 PhotoLibraryStore().save(_:) async throws(SaveError)
 actor ImageLoader { func load(_ url: URL, maxPixel: Int) -> CGImage? }   // 已取消或失敗時回傳 nil
-TempFiles.removeAll()                                            // FrameCapApp.init 呼叫一次
+TempFiles.removeAll()                                            // FrameCapApp 在啟動與結束時呼叫
 TempFiles.remove(_:)                                             // Picker 丟棄晚到的複本
 ```
 
-- 專案：手寫 `FrameCap.xcodeproj`，用 Xcode 16 以上的同步資料夾（`PBXFileSystemSynchronizedRootGroup`），新增檔案不需改專案檔。App target `FrameCap`、測試 target `FrameCapTests`、共用 scheme；iPhone、iOS 18.0；bundle id 暫用 `com.example.FrameCap`。
+- 專案：手寫 `FrameCap.xcodeproj`，用 Xcode 16 以上的同步資料夾（`PBXFileSystemSynchronizedRootGroup`），新增檔案不需改專案檔。App target `FrameCap`、測試 target `FrameCapTests`、共用 scheme；iPhone 與 iPad（單一視窗，不宣告多視窗，因為所有視窗會共用同一個 `AppModel`）、iOS 18.0；bundle id 暫用 `com.example.FrameCap`。
 - 介面支援繁體中文（來源語言）、英文、日文、韓文。使用者的語言都不支援時顯示英文（`developmentRegion = en`）。程式碼直接寫繁體中文當作 key，翻譯放在 `FrameCap/Localizable.xcstrings`；權限說明放在 `FrameCap/InfoPlist.xcstrings`。新增或修改文字時要同步更新翻譯。
