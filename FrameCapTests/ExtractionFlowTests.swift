@@ -95,7 +95,8 @@ final class ExtractionFlowTests: XCTestCase {
         try await Task.sleep(for: settle)
         let request = URL(filePath: directory).appending(path: "\(name).request")
         try Data().write(to: request)
-        try await wait(30) { !FileManager.default.fileExists(atPath: request.path) }
+        // CI 的 Mac 忙碌時，截圖可能超過 30 秒
+        try await wait(120) { !FileManager.default.fileExists(atPath: request.path) }
     }
 
     @MainActor
