@@ -37,7 +37,15 @@ final class ExtractionFlowTests: XCTestCase {
         let model = ResultViewerModel(result: result)
         for index in [1, 4, 5] { model.toggle(result.frames[index].id) }
         show(NavigationStack { ResultViewerScreen(model: model) }.environment(app))
+        // 測試影片沒有人臉，只確認分析會結束
+        try await wait(120) { model.recommended != nil }
+        XCTAssertEqual(model.recommended, [])
         try await screenshot("4-result")
+        model.recommended = Set([4, 20, 40].map { result.frames[$0].id })
+        try await screenshot("8-recommended")
+        model.showsRecommendedOnly = true
+        try await screenshot("9-recommended-only")
+        model.showsRecommendedOnly = false
         show(FullScreenPagerView(model: model, initialID: result.frames[4].id))
         try await screenshot("5-fullscreen")
 

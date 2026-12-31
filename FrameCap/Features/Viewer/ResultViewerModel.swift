@@ -8,6 +8,9 @@ final class ResultViewerModel {
     var exportState: ExportState = .idle
     var activeFrameID: CapturedFrame.ID?
     var showDiscardConfirm = false
+    /// 分析完成前為 nil。
+    var recommended: Set<CapturedFrame.ID>?
+    var showsRecommendedOnly = false
     let imageLoader = ImageLoader()
 
     init(result: ExtractionResult) {
@@ -18,8 +21,14 @@ final class ResultViewerModel {
         selected.count
     }
 
+    var visibleFrames: [CapturedFrame] {
+        showsRecommendedOnly ? result.frames.filter { isRecommended($0.id) } : result.frames
+    }
+
+    /// 只看目前顯示的畫格，避免勾到被篩掉、看不見的。
     var isAllSelected: Bool {
-        !result.frames.isEmpty && selected.count == result.frames.count
+        let frames = visibleFrames
+        return !frames.isEmpty && frames.allSatisfy { selected.contains($0.id) }
     }
 
     var isSaving: Bool {
@@ -42,10 +51,20 @@ final class ResultViewerModel {
     func toggleSelectAll() {
         guard !isSaving else { return }
         if isAllSelected {
-            selected.removeAll()
+            selected.subtract(visibleFrames.map(\.id))
         } else {
-            selected = Set(result.frames.map(\.id))
+            selected.formUnion(visibleFrames.map(\.id))
         }
+    }
+
+    func isRecommended(_ id: CapturedFrame.ID) -> Bool {
+        recommended?.contains(id) == true
+    }
+
+    func findRecommended() async {
+        guard recommended == nil else { return }
+        let found = await BestFrames.find(in: result.frames)
+        if !Task.isCancelled { recommended = found }
     }
 
     func save(app: AppModel) {

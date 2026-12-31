@@ -418,13 +418,21 @@ struct PhotoLibraryStore {
 }
 ```
 
-- 勾選：`Set<CapturedFrame.ID>`，預設不選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／取消全選」。
+- 勾選：`Set<CapturedFrame.ID>`，預設不選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／取消全選」，只作用於目前顯示的畫格。
 - 傳入 `save` 的 URL 由 `result.frames.filter { selected.contains($0.id) }` 取得，維持時間順序。
 - 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時停用「捨棄」與勾選。任何失敗都改為 `.failed(error)`，恢復操作。
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
 - `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，已略過重複畫格」。
+
+### 推薦畫格 `BestFrames`
+
+- 進入結果頁後在背景逐張分析（長邊降採樣到 1920 px），不擋瀏覽與儲存；離開結果頁即取消。全在裝置上進行。
+- 分數為 Vision `VNDetectFaceCaptureQualityRequest` 中最大那張臉的拍攝品質；沒有臉則不列入。臉寬至少 80 px 時再以 `VNDetectFaceLandmarksRequest` 量眼睛高寬比，兩眼都低於 0.12 視為閉眼，不列入。
+- 挑選：取分數中位數以上，由高到低，彼此至少相隔 0.5 秒，最多為張數的 1/10（至少 3 張）。
+- 推薦的畫格顯示星號，可切換「只看推薦」；不刪除、不自動勾選。
+- 限制：假設只有一位主角；0.12 與 0.5 秒是初始值，待實機直拍校正。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 

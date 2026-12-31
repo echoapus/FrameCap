@@ -44,14 +44,17 @@ struct ResultViewerScreen: View {
                     .background(.quaternary.opacity(0.4))
             }
 
+            recommendationBar
+
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 2) {
-                        ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                        ForEach(Array(model.visibleFrames.enumerated()), id: \.element.id) { index, frame in
                             FrameThumbnailCell(
                                 index: index,
                                 frame: frame,
                                 isSelected: model.selected.contains(frame.id),
+                                isRecommended: model.isRecommended(frame.id),
                                 isSaving: model.isSaving,
                                 maxPixel: cellMaxPixel,
                                 imageLoader: model.imageLoader,
@@ -68,6 +71,7 @@ struct ResultViewerScreen: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
         }
+        .task(priority: .utility) { await model.findRecommended() }
         .navigationTitle("已選 \(model.selectedCount) / \(model.result.frames.count)")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -139,6 +143,29 @@ struct ResultViewerScreen: View {
         }
     }
 
+    private var recommendationBar: some View {
+        HStack {
+            if let recommended = model.recommended {
+                if recommended.isEmpty {
+                    Text("沒有找到可推薦的畫格")
+                } else {
+                    Toggle(isOn: $model.showsRecommendedOnly) {
+                        Label("只看推薦（\(recommended.count) 張）", systemImage: "star.fill")
+                    }
+                    .foregroundStyle(.primary)
+                    .disabled(model.isSaving)
+                }
+            } else {
+                ProgressView()
+                Text("正在找推薦的畫格…")
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+    }
+
     private func saveErrorTitle(_ error: SaveError?) -> LocalizedStringKey {
         switch error {
         case .denied: "沒有「照片」權限"
@@ -164,6 +191,7 @@ private struct FrameThumbnailCell: View {
     let index: Int
     let frame: CapturedFrame
     let isSelected: Bool
+    let isRecommended: Bool
     let isSaving: Bool
     let maxPixel: Int
     let imageLoader: ImageLoader
@@ -193,6 +221,17 @@ private struct FrameThumbnailCell: View {
                     Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if isRecommended {
+                    Image(systemName: "star.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                        .padding(5)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .padding(6)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 Text(Timecode.string(frame.seconds))
                     .font(.caption2.monospacedDigit())
@@ -218,7 +257,8 @@ private struct FrameThumbnailCell: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
+        .accessibilityLabel(isRecommended ? "第 \(index + 1) 張，\(Timecode.string(frame.seconds))，推薦"
+                            : "第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
         .accessibilityValue(isSelected ? "已勾選" : "未勾選")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onTap() }
@@ -252,7 +292,7 @@ struct FullScreenPagerView: View {
 
     private var currentIndex: Int? {
         guard let currentID else { return nil }
-        return model.result.frames.firstIndex { $0.id == currentID }
+        return model.visibleFrames.firstIndex { $0.id == currentID }
     }
 
     private var maxPixel: Int {
@@ -266,7 +306,7 @@ struct FullScreenPagerView: View {
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                    ForEach(Array(model.visibleFrames.enumerated()), id: \.element.id) { index, frame in
                         let shouldLoad = currentIndex.map { abs($0 - index) <= 1 } ?? false
                         FullScreenPageCell(
                             frame: frame,
@@ -313,7 +353,7 @@ struct FullScreenPagerView: View {
                     Spacer()
 
                     if let currentIndex {
-                        pill("\(currentIndex + 1) / \(model.result.frames.count)")
+                        pill("\(currentIndex + 1) / \(model.visibleFrames.count)")
                     }
                 }
 
@@ -321,7 +361,7 @@ struct FullScreenPagerView: View {
 
                 // 勾選放在底部，單手瀏覽時按得到
                 if let currentIndex {
-                    let frame = model.result.frames[currentIndex]
+                    let frame = model.visibleFrames[currentIndex]
                     HStack {
                         pill(Timecode.string(frame.seconds))
                         Spacer()

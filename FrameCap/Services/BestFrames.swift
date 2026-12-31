@@ -1,0 +1,69 @@
+import CoreGraphics
+import Vision
+
+/// 找出臉部清楚、沒閉眼的畫格。只供推薦，不刪除也不勾選；分析全在裝置上進行。
+enum BestFrames {
+    @concurrent
+    static func find(in frames: [CapturedFrame]) async -> Set<CapturedFrame.ID> {
+        let loader = ImageLoader()
+        var scores: [Float?] = []
+        for frame in frames {
+            guard !Task.isCancelled else { return [] }
+            let image = await loader.load(frame.url, maxPixel: 1920)
+            scores.append(image.flatMap { image in autoreleasepool { score(image) } })
+        }
+        return Set(pick(times: frames.map(\.seconds), scores: scores).map { frames[$0].id })
+    }
+
+    /// 依分數由高到低挑選。分數只適合同一支影片內互相比較，所以取中位數以上，不設固定門檻。
+    /// shortcut: 以相隔 0.5 秒代表「畫面不同」，並假設只有一位主角；要支援多人舞台時改為比對人臉。
+    static func pick(times: [Double], scores: [Float?]) -> [Int] {
+        let ranked = scores.indices.filter { scores[$0] != nil }.sorted { scores[$0]! > scores[$1]! }
+        let limit = max(3, times.count / 10)
+        var picked: [Int] = []
+        for index in ranked.prefix((ranked.count + 1) / 2) where picked.count < limit {
+            if picked.allSatisfy({ abs(times[$0] - times[index]) >= 0.5 }) { picked.append(index) }
+        }
+        return picked.sorted()
+    }
+
+    /// shortcut: 0.12 是保守的初始值，只排除很明顯的閉眼；以實機直拍測試後再調整。
+    static func isClosed(_ eye: [CGPoint]) -> Bool {
+        // 以最遠兩點為眼睛的長軸，頭歪著也量得準
+        var width = 0.0, axis = CGVector.zero
+        for a in eye {
+            for b in eye where hypot(b.x - a.x, b.y - a.y) > width {
+                width = hypot(b.x - a.x, b.y - a.y)
+                axis = CGVector(dx: (b.x - a.x) / width, dy: (b.y - a.y) / width)
+            }
+        }
+        guard width > 0 else { return false }
+        let heights = eye.map { $0.y * axis.dx - $0.x * axis.dy }
+        return (heights.max()! - heights.min()!) / width < 0.12
+    }
+
+    /// 最大那張臉的拍攝品質；沒有臉或明顯閉眼時為 nil。
+    private static func score(_ image: CGImage) -> Float? {
+        let handler = VNImageRequestHandler(cgImage: image)
+        do {
+            let quality = VNDetectFaceCaptureQualityRequest()
+            try handler.perform([quality])
+            guard let face = quality.results?.max(by: { $0.boundingBox.height < $1.boundingBox.height }),
+                  let score = face.faceCaptureQuality else { return nil }
+
+            // 臉太小時眼睛輪廓不可靠，不判斷閉眼
+            let size = CGSize(width: image.width, height: image.height)
+            guard face.boundingBox.width * size.width >= 80 else { return score }
+            let landmarks = VNDetectFaceLandmarksRequest()
+            landmarks.inputFaceObservations = [face]
+            try handler.perform([landmarks])
+            guard let eyes = landmarks.results?.first?.landmarks,
+                  let left = eyes.leftEye, let right = eyes.rightEye else { return score }
+            let closed = isClosed(left.pointsInImage(imageSize: size)) && isClosed(right.pointsInImage(imageSize: size))
+            return closed ? nil : score
+        } catch {
+            log("face", error)
+            return nil
+        }
+    }
+}
