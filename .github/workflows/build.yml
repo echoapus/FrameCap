@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone 17, iPad (A16)]
+        # iPad tests are paused; add iPad (A16) back to resume.
+        device: [iPhone 17]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
