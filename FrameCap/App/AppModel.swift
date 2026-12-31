@@ -7,6 +7,8 @@ enum Route: Hashable { case editor, capturing, result }
     let video: SourceVideo
     var config: CaptureConfig
     var result: ExtractionResult?
+    /// 抽格時就開始評分，進結果頁後可能還沒完成。
+    var recommendation: Task<Set<CapturedFrame.ID>, Never>?
 
     init(_ video: SourceVideo) {
         self.video = video
@@ -39,14 +41,20 @@ enum Route: Hashable { case editor, capturing, result }
             // 等舊任務釋放畫格，避免記憶體用量疊加。
             await previous?.value
             if Task.isCancelled { return }
+            let (frames, feed) = AsyncStream.makeStream(of: CapturedFrame.self)
+            let scoring = Task(priority: .utility) { await BestFrames.find(in: frames) }
+            defer { feed.finish() }
             do {
-                let r = try await FrameExtractionService().extract(video, config) { done in
+                let r = try await FrameExtractionService().extract(
+                    video, config, onFrame: { feed.yield($0) }) { done in
                     if !Task.isCancelled { self.done = done }
                 }
-                if Task.isCancelled { discard([r.directory]); return }
+                if Task.isCancelled { scoring.cancel(); discard([r.directory]); return }
                 session.result = r
+                session.recommendation = scoring
                 path = [.editor, .result]
             } catch {
+                scoring.cancel()
                 if Task.isCancelled { return }
                 path = [.editor]
                 notice = message(for: error)
@@ -71,7 +79,10 @@ enum Route: Hashable { case editor, capturing, result }
         guard let session else { return }
         if old.last == .capturing, path.last != .capturing { captureTask?.cancel() }
         var unused: [URL] = []
-        if old.last == .result, path.last != .result, let r = session.result { unused.append(r.directory) }
+        if old.last == .result, path.last != .result {
+            session.recommendation?.cancel()
+            if let r = session.result { unused.append(r.directory) }
+        }
         if !old.isEmpty, path.isEmpty { unused.append(session.video.url) }
         discard(unused)
     }

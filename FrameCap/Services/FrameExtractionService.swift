@@ -16,6 +16,7 @@ struct FrameExtractionService {
 
     @concurrent
     func extract(_ video: SourceVideo, _ config: CaptureConfig, in parent: URL? = nil,
+                 onFrame: @Sendable (CapturedFrame) -> Void = { _ in },
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
         guard !times.isEmpty else { throw ExtractionError.invalidConfig }
@@ -49,7 +50,9 @@ struct FrameExtractionService {
                             try Self.write(config.watermark
                                       ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
                         }
-                        frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
+                        let frame = CapturedFrame(id: UUID(), url: url, seconds: actual.seconds)
+                        frames.append(frame)
+                        onFrame(frame)
                         last = actual
                     }
                 } catch let error as AVError
