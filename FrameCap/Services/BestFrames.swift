@@ -42,14 +42,25 @@ enum BestFrames {
         return (heights.max()! - heights.min()!) / width < 0.12
     }
 
-    /// 最大那張臉的拍攝品質；沒有臉或明顯閉眼時為 nil。
+    /// 主角是最清楚的臉，不是最大的：前景常有別人模糊的大臉。
+    /// shortcut: 高度不到最大臉 1/3 的不算，避免選到遠處的人；要固定同一位時改為比對人臉。
+    static func mainFace(_ faces: [(height: Double, quality: Float)]) -> Int? {
+        let tallest = faces.map(\.height).max() ?? 0
+        return faces.indices.filter { faces[$0].height * 3 >= tallest }.max { faces[$0].quality < faces[$1].quality }
+    }
+
+    static func mainFace(in handler: VNImageRequestHandler) throws -> VNFaceObservation? {
+        let request = VNDetectFaceCaptureQualityRequest()
+        try handler.perform([request])
+        let faces = request.results ?? []
+        return mainFace(faces.map { ($0.boundingBox.height, $0.faceCaptureQuality ?? 0) }).map { faces[$0] }
+    }
+
+    /// 主角臉部的拍攝品質；沒有臉或明顯閉眼時為 nil。
     private static func score(_ image: CGImage) -> Float? {
         let handler = VNImageRequestHandler(cgImage: image)
         do {
-            let quality = VNDetectFaceCaptureQualityRequest()
-            try handler.perform([quality])
-            guard let face = quality.results?.max(by: { $0.boundingBox.height < $1.boundingBox.height }),
-                  let score = face.faceCaptureQuality else { return nil }
+            guard let face = try mainFace(in: handler), let score = face.faceCaptureQuality else { return nil }
 
             // 臉太小時眼睛輪廓不可靠，不判斷閉眼
             let size = CGSize(width: image.width, height: image.height)

@@ -429,7 +429,7 @@ struct PhotoLibraryStore {
 ### 推薦畫格 `BestFrames`
 
 - 進入結果頁後在背景逐張分析（長邊降採樣到 1920 px），不擋瀏覽與儲存；離開結果頁即取消。全在裝置上進行。
-- 分數為 Vision `VNDetectFaceCaptureQualityRequest` 中最大那張臉的拍攝品質；沒有臉則不列入。臉寬至少 80 px 時再以 `VNDetectFaceLandmarksRequest` 量眼睛高寬比，兩眼都低於 0.12 視為閉眼，不列入。
+- 分數為 Vision `VNDetectFaceCaptureQualityRequest` 中主角臉部的拍攝品質；沒有臉則不列入。主角是最清楚的臉（高度至少為最大臉的 1/3），不是最大的，避免選到前景模糊的人。臉寬至少 80 px 時再以 `VNDetectFaceLandmarksRequest` 量眼睛高寬比，兩眼都低於 0.12 視為閉眼，不列入。
 - 挑選：取分數中位數以上，由高到低，彼此至少相隔 0.5 秒，最多為張數的 1/5（至少 5 張）。
 - 推薦的畫格顯示星號，可切換「只看推薦」；不刪除、不自動勾選。
 - 限制：假設只有一位主角；0.12 與 0.5 秒是初始值，待實機直拍校正。
@@ -442,7 +442,7 @@ struct PhotoLibraryStore {
 
 ### 裁成桌布 `Wallpaper`
 
-- 全螢幕按「裁成桌布」開啟預覽：以原始尺寸載入，比例與目前視窗相同，取最大範圍並以最大的臉為中心（沒有臉則置中），可拖曳調整。看到的範圍就是存下的範圍，不縮放。
+- 全螢幕按「裁成桌布」開啟預覽：以原始尺寸載入，比例與目前視窗相同，取最大範圍並以主角的臉為中心（沒有臉則置中），可拖曳調整。看到的範圍就是存下的範圍，不縮放。
 - 儲存時裁切並寫成 JPEG，經 `PhotoLibraryStore` 存入後刪除暫存檔；錯誤提示與結果頁共用 `saveErrorAlert`。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。

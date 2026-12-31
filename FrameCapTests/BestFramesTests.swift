@@ -15,6 +15,12 @@ final class BestFramesTests: XCTestCase {
         XCTAssertEqual(BestFrames.pick(times: [], scores: []), [])
     }
 
+    func testMainFaceIsClearestNotLargest() {
+        XCTAssertEqual(BestFrames.mainFace([(0.4, 0.1), (0.2, 0.7)]), 1)   // 前景模糊的大臉
+        XCTAssertEqual(BestFrames.mainFace([(0.4, 0.5), (0.05, 0.9)]), 0)  // 遠處的人太小
+        XCTAssertNil(BestFrames.mainFace([]))
+    }
+
     func testClosedEyes() {
         func eye(height: Double, tilt: Double) -> [CGPoint] {
             let half = height / 2

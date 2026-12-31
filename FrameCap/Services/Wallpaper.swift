@@ -12,13 +12,12 @@ enum Wallpaper {
                       width: width, height: height)
     }
 
-    /// 最大那張臉的中心（像素，原點在左上）；找不到臉時為圖片中心。
+    /// 主角臉部的中心（像素，原點在左上）；找不到臉時為圖片中心。
     @concurrent
     static func center(of image: CGImage) async -> CGPoint {
-        let request = VNDetectFaceRectanglesRequest()
-        do { try VNImageRequestHandler(cgImage: image).perform([request]) }
+        var face: CGRect?
+        do { face = try BestFrames.mainFace(in: VNImageRequestHandler(cgImage: image))?.boundingBox }
         catch { log("wallpaper face", error) }
-        let face = request.results?.map(\.boundingBox).max { $0.height < $1.height }
         // Vision 的原點在左下
         return CGPoint(x: (face?.midX ?? 0.5) * Double(image.width),
                        y: (1 - (face?.midY ?? 0.5)) * Double(image.height))
