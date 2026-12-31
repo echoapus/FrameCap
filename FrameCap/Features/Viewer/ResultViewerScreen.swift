@@ -90,6 +90,7 @@ struct ResultViewerScreen: View {
                 ) {
                     Button("捨棄", role: .destructive) {
                         guard !model.isSaving else { return }
+                        model.refineTask?.cancel()
                         app.discardResult()
                     }
                     Button("取消", role: .cancel) {}
@@ -110,7 +111,7 @@ struct ResultViewerScreen: View {
                              : model.selectedCount == 0 ? "選取要儲存的畫格" : "儲存 \(model.selectedCount) 張")
             }
             .primaryButton()
-            .disabled(model.selectedCount == 0 || model.isSaving)
+            .disabled(model.selectedCount == 0 || model.isSaving || model.refineProgress != nil)
         }
         .fullScreenCover(
             isPresented: Binding(
@@ -278,7 +279,8 @@ private struct FrameThumbnailCell: View {
 
 @MainActor
 struct FullScreenPagerView: View {
-    let model: ResultViewerModel
+    @Bindable var model: ResultViewerModel
+    @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var displayScale
     @State private var currentID: CapturedFrame.ID?
     @State private var longEdge: CGFloat = 0
@@ -362,6 +364,7 @@ struct FullScreenPagerView: View {
                 // 勾選放在底部，單手瀏覽時按得到
                 if let currentIndex {
                     let frame = model.visibleFrames[currentIndex]
+                    refineButton(frame)
                     HStack {
                         pill(Timecode.string(frame.seconds))
                         Spacer()
@@ -377,6 +380,35 @@ struct FullScreenPagerView: View {
             .allowsHitTesting(showsControls)
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
+        .alert("無法細抽，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
+            Button("確定", role: .cancel) {}
+        }
+    }
+
+    private func refineButton(_ frame: CapturedFrame) -> some View {
+        let isRefined = model.refinedIDs.contains(frame.id)
+        return Button {
+            if let session = app.session {
+                model.refine(around: frame, video: session.video, watermark: session.config.watermark)
+            }
+        } label: {
+            Group {
+                if let progress = model.refineProgress {
+                    Text("正在細抽… \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                } else if isRefined {
+                    Label("附近畫格都已加入", systemImage: "checkmark")
+                } else {
+                    Label("細抽前後 0.5 秒", systemImage: "plus.magnifyingglass")
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44)
+            .glassSurface(in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isSaving || scrolling || isRefined || model.refineProgress != nil)
     }
 
     private func pill(_ text: String) -> some View {

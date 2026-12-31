@@ -46,7 +46,7 @@ final class ExtractionFlowTests: XCTestCase {
         model.showsRecommendedOnly = true
         try await screenshot("9-recommended-only")
         model.showsRecommendedOnly = false
-        show(FullScreenPagerView(model: model, initialID: result.frames[4].id))
+        show(FullScreenPagerView(model: model, initialID: result.frames[4].id).environment(app))
         try await screenshot("5-fullscreen")
 
         app.discardResult()
@@ -80,6 +80,33 @@ final class ExtractionFlowTests: XCTestCase {
         XCTAssertEqual(result.frames.count, 48)
         XCTAssertEqual(result.skippedCount, 0)
         XCTAssertEqual(result.failedCount, 0)
+
+        // 只抽 3 張後細抽中間那張：前後各補 11 格，不重複，畫面停在原本那一格
+        let sparse = try await FrameExtractionService().extract(
+            video, CaptureConfig(range: 0...video.lastFrame, mode: .count(3))) { _ in }
+        defer { TempFiles.remove(sparse.directory) }
+        let model = ResultViewerModel(result: sparse)
+        let middle = sparse.frames[1]
+        model.activeFrameID = middle.id
+        show(FullScreenPagerView(model: model, initialID: middle.id).environment(AppModel()))
+        try await screenshot("10-refine")
+        model.showsRecommendedOnly = true
+        model.recommended = [middle.id]
+        model.refine(around: middle, video: video, watermark: false)
+        await model.refineTask?.value
+        try await screenshot("11-refined")
+        XCTAssertFalse(model.refineFailed)
+        XCTAssertNil(model.refineProgress)
+        XCTAssertFalse(model.showsRecommendedOnly)
+        XCTAssertEqual(model.activeFrameID, middle.id)
+        XCTAssertEqual(model.result.frames.count, 25)
+        let near = model.result.frames.map(\.seconds).filter { abs($0 - middle.seconds) < 0.5 }
+        XCTAssertEqual(near.count, 23)
+        for (a, b) in zip(near, near.dropFirst()) { XCTAssertEqual(b - a, 1 / fps, accuracy: 0.001) }
+        for frame in model.result.frames {
+            XCTAssertTrue(frame.url.path.hasPrefix(sparse.directory.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: frame.url.path))
+        }
     }
 
     @MainActor

@@ -47,6 +47,19 @@ final class CaptureTimesTests: XCTestCase {
         XCTAssertEqual(CaptureTimes.distinctCount(.count(0), in: 0...2.999, fps: 30), 0)
     }
 
+    func testNearbyCoversEveryFrameWithinHalfSecond() {
+        func offsets(_ seconds: Double, _ fps: Double, _ video: ClosedRange<Double>) -> [Int] {
+            CaptureTimes.times(.interval(1 / fps), in: CaptureTimes.nearby(seconds, fps: fps, in: video))
+                .map { Int((($0 - seconds) * fps).rounded(.down)) }
+        }
+        XCTAssertEqual(offsets(5, 30, 0...10), Array(-15...15))
+        XCTAssertEqual(offsets(5, 240, 0...10), Array(-120...120))
+        XCTAssertEqual(offsets(0, 30, 0...10), Array(0...15))
+        XCTAssertEqual(offsets(0.1, 30, 0...10), Array(-3...15))
+        XCTAssertEqual(offsets(299.0 / 30, 30, 0...9.999), Array(-15...0))
+        XCTAssertEqual(offsets(0, 30, 0...0), [0])
+    }
+
     func testFrameRateRestoresExactNTSCRates() throws {
         for (nominal, exact) in [(Float(24_000) / 1001, 24_000.0 / 1001), (Float(30_000) / 1001, 30_000.0 / 1001),
                                  (Float(60_000) / 1001, 60_000.0 / 1001), (30, 30), (29.5, 29.5)] {

@@ -27,6 +27,14 @@ enum CaptureTimes {
         return available > 0 ? min(planned, available) : planned
     }
 
+    /// 前後 0.5 秒，搭配 `.interval(1 / fps)` 逐格取樣。對準每格中間，幀率或時間戳略有誤差也不會漏格。
+    static func nearby(_ seconds: Double, fps: Double, in video: ClosedRange<Double>) -> ClosedRange<Double> {
+        let half = 0.5 / fps
+        let before = (min(0.5, max(seconds - video.lowerBound, 0)) * fps + 1e-6).rounded(.down)
+        let lower = seconds - before / fps + half
+        return lower...max(lower, min(seconds + 0.5 + half, video.upperBound))
+    }
+
     /// 設定無效或超過上限時回傳空陣列。
     static func times(_ mode: CaptureMode, in range: ClosedRange<Double>) -> [Double] {
         let n = count(mode, in: range)

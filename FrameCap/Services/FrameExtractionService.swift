@@ -15,7 +15,7 @@ struct FrameExtractionService {
     }
 
     @concurrent
-    func extract(_ video: SourceVideo, _ config: CaptureConfig,
+    func extract(_ video: SourceVideo, _ config: CaptureConfig, in parent: URL? = nil,
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
         guard !times.isEmpty else { throw ExtractionError.invalidConfig }
@@ -27,7 +27,7 @@ struct FrameExtractionService {
         generator.dynamicRangePolicy = .forceSDR
 
         let dir: URL
-        do { dir = try TempFiles.newRunDirectory() }
+        do { dir = try TempFiles.newRunDirectory(in: parent) }
         catch { log("run directory", error); throw ExtractionError.writeFailed }
         do {
             var frames: [CapturedFrame] = []

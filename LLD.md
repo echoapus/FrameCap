@@ -163,7 +163,7 @@ tmp/session/<runID>/<uuid>.jpg   單次抽取
 ```swift
 enum TempFiles {
     static func newImportURL(ext: String) throws -> URL   // 需要時建立資料夾；ext 為空時用 mov
-    static func newRunDirectory() throws -> URL
+    static func newRunDirectory(in parent: URL? = nil) throws -> URL
     static func remove(_ url: URL)                        // 失敗只記 log
     static func removeAll()                               // 清空 tmp 與 Library/Caches；App 啟動與結束時呼叫；停在結果頁時結束不清，避免中斷存圖
 }
@@ -297,7 +297,7 @@ struct FrameExtractionService {
     static func hasSpace(for size: CGSize, count: Int) -> Bool
 
     @concurrent                      // 不論專案的並行預設為何，都離開主執行緒
-    func extract(_ video: SourceVideo, _ config: CaptureConfig,
+    func extract(_ video: SourceVideo, _ config: CaptureConfig, in parent: URL? = nil,
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
         guard !times.isEmpty else { throw ExtractionError.invalidConfig }
@@ -309,7 +309,7 @@ struct FrameExtractionService {
         generator.dynamicRangePolicy = .forceSDR
 
         let dir: URL
-        do { dir = try TempFiles.newRunDirectory() }
+        do { dir = try TempFiles.newRunDirectory(in: parent) }
         catch { log("run directory", error); throw ExtractionError.writeFailed }
         do {
             var frames: [CapturedFrame] = []
@@ -433,6 +433,12 @@ struct PhotoLibraryStore {
 - 挑選：取分數中位數以上，由高到低，彼此至少相隔 0.5 秒，最多為張數的 1/10（至少 3 張）。
 - 推薦的畫格顯示星號，可切換「只看推薦」；不刪除、不自動勾選。
 - 限制：假設只有一位主角；0.12 與 0.5 秒是初始值，待實機直拍校正。
+
+### 細抽附近畫格
+
+- 全螢幕按「細抽前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
+- 新畫格依時間插入結果，以時間去除重複，並解除「只看推薦」；不重新推薦。每一格只能細抽一次。
+- 檔案放在 `result.directory` 的子資料夾，捨棄時一起刪除。細抽中停用儲存；捨棄會取消細抽。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 
