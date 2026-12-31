@@ -1,11 +1,9 @@
 import SwiftUI
-import UIKit
 
 @MainActor
 struct ResultViewerScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.openURL) private var openURL
     @State private var model: ResultViewerModel
     @State private var gridWidth: CGFloat = 0
 
@@ -121,27 +119,10 @@ struct ResultViewerScreen: View {
         ) {
             FullScreenPagerView(model: model, initialID: model.activeFrameID)
         }
-        .alert(
-            saveErrorTitle(activeSaveError),
-            isPresented: Binding(
-                get: { activeSaveError != nil },
-                set: { if !$0 { model.clearSaveError() } }
-            ),
-            presenting: activeSaveError
-        ) { error in
-            if error == .denied {
-                Button("前往設定") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                Button("取消", role: .cancel) {}
-            } else {
-                Button("確定", role: .cancel) {}
-            }
-        } message: { error in
-            Text(saveErrorMessage(error))
-        }
+        .saveErrorAlert(Binding(
+            get: { activeSaveError },
+            set: { if $0 == nil { model.clearSaveError() } }
+        ))
     }
 
     private var recommendationBar: some View {
@@ -165,25 +146,6 @@ struct ResultViewerScreen: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal)
         .padding(.vertical, 8)
-    }
-
-    private func saveErrorTitle(_ error: SaveError?) -> LocalizedStringKey {
-        switch error {
-        case .denied: "沒有「照片」權限"
-        case .restricted: "無法存取「照片」"
-        case .failed, .none: "儲存失敗"
-        }
-    }
-
-    private func saveErrorMessage(_ error: SaveError) -> LocalizedStringKey {
-        switch error {
-        case .denied:
-            "需要「照片」加入權限才能儲存圖片，請前往「設定」開啟權限。"
-        case .restricted:
-            "此裝置限制存取「照片」，無法儲存圖片。"
-        case .failed:
-            "儲存失敗，請確認儲存空間足夠後再試。"
-        }
     }
 }
 
@@ -286,6 +248,7 @@ struct FullScreenPagerView: View {
     @State private var longEdge: CGFloat = 0
     @State private var scrolling = false
     @State private var showsControls = true
+    @State private var wallpaperFrame: CapturedFrame?
 
     init(model: ResultViewerModel, initialID: CapturedFrame.ID?) {
         self.model = model
@@ -364,7 +327,12 @@ struct FullScreenPagerView: View {
                 // 勾選放在底部，單手瀏覽時按得到
                 if let currentIndex {
                     let frame = model.visibleFrames[currentIndex]
-                    refineButton(frame)
+                    HStack {
+                        refineButton(frame)
+                        Button { wallpaperFrame = frame } label: { actionLabel(Label("裁成桌布", systemImage: "crop")) }
+                            .buttonStyle(.plain)
+                            .disabled(scrolling)
+                    }
                     HStack {
                         pill(Timecode.string(frame.seconds))
                         Spacer()
@@ -380,6 +348,7 @@ struct FullScreenPagerView: View {
             .allowsHitTesting(showsControls)
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
+        .fullScreenCover(item: $wallpaperFrame) { WallpaperScreen(frame: $0) }
         .alert("無法細抽，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
             Button("確定", role: .cancel) {}
         }
@@ -392,7 +361,7 @@ struct FullScreenPagerView: View {
                 model.refine(around: frame, video: session.video, watermark: session.config.watermark)
             }
         } label: {
-            Group {
+            actionLabel(Group {
                 if let progress = model.refineProgress {
                     Text("正在細抽… \(progress.formatted(.percent.precision(.fractionLength(0))))")
                 } else if isRefined {
@@ -400,15 +369,19 @@ struct FullScreenPagerView: View {
                 } else {
                     Label("細抽前後 0.5 秒", systemImage: "plus.magnifyingglass")
                 }
-            }
-            .font(.subheadline.monospacedDigit())
-            .padding(.horizontal, 18)
-            .frame(minHeight: 44)
-            .glassSurface(in: Capsule())
-            .contentShape(Capsule())
+            })
         }
         .buttonStyle(.plain)
         .disabled(model.isSaving || scrolling || isRefined || model.refineProgress != nil)
+    }
+
+    private func actionLabel(_ content: some View) -> some View {
+        content
+            .font(.subheadline.monospacedDigit())
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .glassSurface(in: Capsule())
+            .contentShape(Capsule())
     }
 
     private func pill(_ text: String) -> some View {

@@ -49,6 +49,9 @@ final class ExtractionFlowTests: XCTestCase {
         show(FullScreenPagerView(model: model, initialID: result.frames[4].id).environment(app))
         try await screenshot("5-fullscreen")
 
+        show(WallpaperScreen(frame: result.frames[40]))
+        try await screenshot("12-wallpaper", settle: .seconds(4))
+
         app.discardResult()
         await app.cleanup?.value
         XCTAssertFalse(FileManager.default.fileExists(atPath: result.directory.path))

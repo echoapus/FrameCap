@@ -46,7 +46,7 @@ struct FrameExtractionService {
                     } else {
                         let url = dir.appending(path: "\(UUID().uuidString).jpg")
                         try autoreleasepool {
-                            try write(config.watermark
+                            try Self.write(config.watermark
                                       ? WatermarkRenderer().draw(actual.seconds, on: image) : image, to: url)
                         }
                         frames.append(CapturedFrame(id: UUID(), url: url, seconds: actual.seconds))
@@ -72,7 +72,7 @@ struct FrameExtractionService {
         }
     }
 
-    private func write(_ image: CGImage, to url: URL) throws {
+    static func write(_ image: CGImage, to url: URL) throws {
         guard let destination = CGImageDestinationCreateWithURL(
             url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
             throw ExtractionError.writeFailed

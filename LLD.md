@@ -23,7 +23,7 @@ FrameCap/                      App target
 │   ├── Picker/     VideoPickerScreen、Movie
 │   ├── Editor/     EditorScreen、EditorModel、PlayerContainerView（包 AVPlayerLayer）、RangeSlider、IntervalConfigSection
 │   ├── Capturing/  CapturingScreen
-│   └── Viewer/     ResultViewerScreen、ResultViewerModel
+│   └── Viewer/     ResultViewerScreen、ResultViewerModel、WallpaperScreen、SaveErrorAlert
 ├── Services/   VideoImportService、FrameExtractionService、CaptureTimes、WatermarkRenderer（含 Timecode）、PhotoLibraryStore、ImageLoader、TempFiles
 └── Models/     CaptureMode、CaptureConfig、SourceVideo、CapturedFrame、ExportState
 FrameCapTests/                 測試 target，與 FrameCap/ 同層，不可加入 App target
@@ -439,6 +439,11 @@ struct PhotoLibraryStore {
 - 全螢幕按「細抽前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
 - 新畫格依時間插入結果，以時間去除重複，並解除「只看推薦」；不重新推薦。每一格只能細抽一次。
 - 檔案放在 `result.directory` 的子資料夾，捨棄時一起刪除。細抽中停用儲存；捨棄會取消細抽。
+
+### 裁成桌布 `Wallpaper`
+
+- 全螢幕按「裁成桌布」開啟預覽：以原始尺寸載入，比例與目前視窗相同，取最大範圍並以最大的臉為中心（沒有臉則置中），可拖曳調整。看到的範圍就是存下的範圍，不縮放。
+- 儲存時裁切並寫成 JPEG，經 `PhotoLibraryStore` 存入後刪除暫存檔；錯誤提示與結果頁共用 `saveErrorAlert`。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 
