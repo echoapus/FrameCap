@@ -427,7 +427,7 @@ struct PhotoLibraryStore {
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
-- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，已略過重複畫格」。
+- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，重複的已略過」。
 
 ### 推薦畫格 `BestFrames`
 
@@ -439,7 +439,7 @@ struct PhotoLibraryStore {
 
 ### 細抽附近畫格
 
-- 全螢幕按「細抽前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
+- 全螢幕按「多截前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
 - 新畫格依時間插入結果，以時間去除重複，並解除「只看推薦」；不重新推薦。每一格只能細抽一次。
 - 檔案放在 `result.directory` 的子資料夾，捨棄時一起刪除。細抽中停用儲存；捨棄會取消細抽。
 

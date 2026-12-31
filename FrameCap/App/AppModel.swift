@@ -96,9 +96,9 @@ enum Route: Hashable { case editor, capturing, result }
         log("extract", error)
         switch error as? ExtractionError {
         case .writeFailed: return "無法寫入圖片，請確認儲存空間足夠後再試"
-        case .interrupted: return "擷取中斷，請再試一次"
-        case .allFailed: return "這個區間無法取得任何畫格"
-        default: return "擷取失敗，請再試一次"
+        case .interrupted: return "截圖中斷，請再試一次"
+        case .allFailed: return "這段影片截不到照片"
+        default: return "截圖失敗，請再試一次"
         }
     }
 }

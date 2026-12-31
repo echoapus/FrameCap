@@ -211,7 +211,7 @@ struct IntervalConfigSection: View {
 
     private var hintText: Text? {
         guard let fps, (1...CaptureTimes.maxCount).contains(plannedCount) else { return nil }
-        if estimatedCount < plannedCount { return Text("重複的畫格會略過") }
+        if estimatedCount < plannedCount { return Text("重複的畫面會略過") }
         guard case .interval(let seconds) = config.mode, config.usesFrames else { return nil }
         return Text("以 \(number(fps, digits: 2)) fps 計算，約 \(number(seconds, digits: 3)) 秒")
     }
@@ -225,7 +225,7 @@ struct IntervalConfigSection: View {
         case (0, .count): Text("請輸入 1 到 \(CaptureTimes.maxCount) 的張數")
         case (0, .interval) where config.usesFrames && parsedFrames < 1: Text("間隔至少 1 格")
         case (0, .interval): Text("間隔至少 \(CaptureTimes.minInterval, format: .number) 秒")
-        case (1, _): Text("將產生 1 張（起點的畫格）")
+        case (1, _): Text("將產生 1 張（起點的畫面）")
         case (...CaptureTimes.maxCount, _) where estimatedCount == plannedCount: Text("將產生 \(plannedCount) 張")
         case (...CaptureTimes.maxCount, _): Text("約 \(estimatedCount) 張")
         case (_, .count): Text("最多 \(CaptureTimes.maxCount) 張，請減少張數")

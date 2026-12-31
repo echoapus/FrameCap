@@ -32,7 +32,7 @@ struct ResultViewerScreen: View {
                         Text("成功 \(model.result.frames.count)、失敗 \(model.result.failedCount)")
                     }
                     if model.result.skippedCount > 0 {
-                        Text("共 \(model.result.frames.count) 張，已略過重複畫格")
+                        Text("共 \(model.result.frames.count) 張，重複的已略過")
                     }
                 }
                     .font(.subheadline)
@@ -82,7 +82,7 @@ struct ResultViewerScreen: View {
                 .disabled(model.isSaving)
                 // iPad 的確認框是指向按鈕的浮動視窗，要掛在按鈕上
                 .confirmationDialog(
-                    "確定要捨棄這次擷取的畫格嗎？",
+                    "確定不要這次截的照片嗎？",
                     isPresented: $model.showDiscardConfirm,
                     titleVisibility: .visible
                 ) {
@@ -106,7 +106,7 @@ struct ResultViewerScreen: View {
                 model.save(app: app)
             } label: {
                 PrimaryLabel(title: model.isSaving ? "正在儲存…"
-                             : model.selectedCount == 0 ? "選取要儲存的畫格" : "儲存 \(model.selectedCount) 張")
+                             : model.selectedCount == 0 ? "選取要儲存的照片" : "儲存 \(model.selectedCount) 張")
             }
             .primaryButton()
             .disabled(model.selectedCount == 0 || model.isSaving || model.refineProgress != nil)
@@ -129,7 +129,7 @@ struct ResultViewerScreen: View {
         HStack {
             if let recommended = model.recommended {
                 if recommended.isEmpty {
-                    Text("沒有找到可推薦的畫格")
+                    Text("這次沒有挑到推薦的照片")
                 } else {
                     Toggle(isOn: $model.showsRecommendedOnly) {
                         Label("只看推薦（\(recommended.count) 張）", systemImage: "star.fill")
@@ -139,7 +139,7 @@ struct ResultViewerScreen: View {
                 }
             } else {
                 ProgressView()
-                Text("正在找推薦的畫格…")
+                Text("正在幫你挑好照片…")
             }
         }
         .font(.subheadline)
@@ -349,7 +349,7 @@ struct FullScreenPagerView: View {
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
         .fullScreenCover(item: $wallpaperFrame) { WallpaperScreen(frame: $0) }
-        .alert("無法細抽，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
+        .alert("無法多截，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
             Button("確定", role: .cancel) {}
         }
     }
@@ -363,11 +363,11 @@ struct FullScreenPagerView: View {
         } label: {
             actionLabel(Group {
                 if let progress = model.refineProgress {
-                    Text("正在細抽… \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                    Text("正在多截… \(progress.formatted(.percent.precision(.fractionLength(0))))")
                 } else if isRefined {
-                    Label("附近畫格都已加入", systemImage: "checkmark")
+                    Label("前後的照片都加入了", systemImage: "checkmark")
                 } else {
-                    Label("細抽前後 0.5 秒", systemImage: "plus.magnifyingglass")
+                    Label("多截前後 0.5 秒", systemImage: "plus.magnifyingglass")
                 }
             })
         }

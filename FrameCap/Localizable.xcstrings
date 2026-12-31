@@ -245,7 +245,7 @@
         }
       }
     },
-    "共 %lld 張，已略過重複畫格" : {
+    "共 %lld 張，重複的已略過" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -281,7 +281,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共 %lld 張，已略過重複畫格"
+            "value" : "共 %lld 張，重複的已略過"
           }
         }
       }
@@ -489,7 +489,7 @@
         }
       }
     },
-    "取消會捨棄已擷取的畫格" : {
+    "取消後，已截的照片不會保留" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -513,7 +513,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消會捨棄已擷取的畫格"
+            "value" : "取消後，已截的照片不會保留"
           }
         }
       }
@@ -663,7 +663,7 @@
         }
       }
     },
-    "將產生 1 張（起點的畫格）" : {
+    "將產生 1 張（起點的畫面）" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -687,7 +687,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將產生 1 張（起點的畫格）"
+            "value" : "將產生 1 張（起點的畫面）"
           }
         }
       }
@@ -1023,7 +1023,7 @@
         }
       }
     },
-    "擷取中" : {
+    "截圖中" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1047,12 +1047,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取中"
+            "value" : "截圖中"
           }
         }
       }
     },
-    "擷取中斷，請再試一次" : {
+    "截圖中斷，請再試一次" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1076,12 +1076,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取中斷，請再試一次"
+            "value" : "截圖中斷，請再試一次"
           }
         }
       }
     },
-    "擷取失敗，請再試一次" : {
+    "截圖失敗，請再試一次" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1105,7 +1105,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取失敗，請再試一次"
+            "value" : "截圖失敗，請再試一次"
           }
         }
       }
@@ -1284,7 +1284,7 @@
         }
       }
     },
-    "正在擷取畫格…" : {
+    "正在截圖…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1308,7 +1308,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在擷取畫格…"
+            "value" : "正在截圖…"
           }
         }
       }
@@ -1603,7 +1603,7 @@
         }
       }
     },
-    "確定要捨棄這次擷取的畫格嗎？" : {
+    "確定不要這次截的照片嗎？" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1627,7 +1627,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確定要捨棄這次擷取的畫格嗎？"
+            "value" : "確定不要這次截的照片嗎？"
           }
         }
       }
@@ -1789,7 +1789,7 @@
         }
       }
     },
-    "裝置剩餘空間不足，請釋放空間或減少擷取張數後再試" : {
+    "裝置剩餘空間不足，請釋放空間或減少截圖張數後再試" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1813,7 +1813,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "裝置剩餘空間不足，請釋放空間或減少擷取張數後再試"
+            "value" : "裝置剩餘空間不足，請釋放空間或減少截圖張數後再試"
           }
         }
       }
@@ -1963,7 +1963,7 @@
         }
       }
     },
-    "這個區間無法取得任何畫格" : {
+    "這段影片截不到照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1987,7 +1987,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個區間無法取得任何畫格"
+            "value" : "這段影片截不到照片"
           }
         }
       }
@@ -2079,7 +2079,7 @@
         }
       }
     },
-    "選取要儲存的畫格" : {
+    "選取要儲存的照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2103,7 +2103,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選取要儲存的畫格"
+            "value" : "選取要儲存的照片"
           }
         }
       }
@@ -2137,7 +2137,7 @@
         }
       }
     },
-    "重複的畫格會略過" : {
+    "重複的畫面會略過" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2161,12 +2161,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重複的畫格會略過"
+            "value" : "重複的畫面會略過"
           }
         }
       }
     },
-    "開始擷取" : {
+    "開始截圖" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2190,7 +2190,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始擷取"
+            "value" : "開始截圖"
           }
         }
       }
@@ -2427,7 +2427,7 @@
         }
       }
     },
-    "正在找推薦的畫格…" : {
+    "正在幫你挑好照片…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2451,12 +2451,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在找推薦的畫格…"
+            "value" : "正在幫你挑好照片…"
           }
         }
       }
     },
-    "沒有找到可推薦的畫格" : {
+    "這次沒有挑到推薦的照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2480,7 +2480,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有找到可推薦的畫格"
+            "value" : "這次沒有挑到推薦的照片"
           }
         }
       }
@@ -2514,7 +2514,7 @@
         }
       }
     },
-    "細抽前後 0.5 秒" : {
+    "多截前後 0.5 秒" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2538,12 +2538,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "細抽前後 0.5 秒"
+            "value" : "多截前後 0.5 秒"
           }
         }
       }
     },
-    "正在細抽… %@" : {
+    "正在多截… %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2567,12 +2567,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在細抽… %@"
+            "value" : "正在多截… %@"
           }
         }
       }
     },
-    "附近畫格都已加入" : {
+    "前後的照片都加入了" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2596,12 +2596,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附近畫格都已加入"
+            "value" : "前後的照片都加入了"
           }
         }
       }
     },
-    "無法細抽，請確認儲存空間足夠後再試" : {
+    "無法多截，請確認儲存空間足夠後再試" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2625,7 +2625,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法細抽，請確認儲存空間足夠後再試"
+            "value" : "無法多截，請確認儲存空間足夠後再試"
           }
         }
       }
