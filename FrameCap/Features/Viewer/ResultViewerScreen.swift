@@ -349,7 +349,7 @@ struct FullScreenPagerView: View {
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
         .fullScreenCover(item: $wallpaperFrame) { WallpaperScreen(frame: $0) }
-        .alert("無法多截，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
+        .alert("無法截圖，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
             Button("確定", role: .cancel) {}
         }
     }
@@ -363,11 +363,11 @@ struct FullScreenPagerView: View {
         } label: {
             actionLabel(Group {
                 if let progress = model.refineProgress {
-                    Text("正在多截… \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                    Text("正在截圖… \(progress.formatted(.percent.precision(.fractionLength(0))))")
                 } else if isRefined {
                     Label("前後的照片都加入了", systemImage: "checkmark")
                 } else {
-                    Label("多截前後 0.5 秒", systemImage: "plus.magnifyingglass")
+                    Label("截圖前後 0.5 秒", systemImage: "plus.magnifyingglass")
                 }
             })
         }
