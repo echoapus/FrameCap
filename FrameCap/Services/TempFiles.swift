@@ -9,8 +9,8 @@ enum TempFiles {
         return imports.appending(path: UUID().uuidString).appendingPathExtension(ext.isEmpty ? "mov" : ext)
     }
 
-    static func newRunDirectory() throws -> URL {
-        let directory = sessions.appending(path: UUID().uuidString)
+    static func newRunDirectory(in parent: URL? = nil) throws -> URL {
+        let directory = (parent ?? sessions).appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }

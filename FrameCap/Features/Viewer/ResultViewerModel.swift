@@ -3,11 +3,19 @@ import Observation
 
 @MainActor @Observable
 final class ResultViewerModel {
-    let result: ExtractionResult
+    private(set) var result: ExtractionResult
     var selected: Set<CapturedFrame.ID> = []
     var exportState: ExportState = .idle
     var activeFrameID: CapturedFrame.ID?
     var showDiscardConfirm = false
+    /// 分析完成前為 nil。
+    var recommended: Set<CapturedFrame.ID>?
+    var showsRecommendedOnly = false
+    /// 正在細抽時為 0...1，否則為 nil。
+    private(set) var refineProgress: Double?
+    private(set) var refinedIDs: Set<CapturedFrame.ID> = []
+    private(set) var refineTask: Task<Void, Never>?
+    var refineFailed = false
     let imageLoader = ImageLoader()
 
     init(result: ExtractionResult) {
@@ -18,8 +26,14 @@ final class ResultViewerModel {
         selected.count
     }
 
+    var visibleFrames: [CapturedFrame] {
+        showsRecommendedOnly ? result.frames.filter { isRecommended($0.id) } : result.frames
+    }
+
+    /// 只看目前顯示的畫格，避免勾到被篩掉、看不見的。
     var isAllSelected: Bool {
-        !result.frames.isEmpty && selected.count == result.frames.count
+        let frames = visibleFrames
+        return !frames.isEmpty && frames.allSatisfy { selected.contains($0.id) }
     }
 
     var isSaving: Bool {
@@ -42,14 +56,58 @@ final class ResultViewerModel {
     func toggleSelectAll() {
         guard !isSaving else { return }
         if isAllSelected {
-            selected.removeAll()
+            selected.subtract(visibleFrames.map(\.id))
         } else {
-            selected = Set(result.frames.map(\.id))
+            selected.formUnion(visibleFrames.map(\.id))
+        }
+    }
+
+    func isRecommended(_ id: CapturedFrame.ID) -> Bool {
+        recommended?.contains(id) == true
+    }
+
+    func findRecommended() async {
+        guard recommended == nil else { return }
+        let found = await BestFrames.find(in: result.frames)
+        if !Task.isCancelled { recommended = found }
+    }
+
+    /// 把這一格前後 0.5 秒的每一格加進結果；檔案放在結果的資料夾內，捨棄時一起刪除。
+    func refine(around frame: CapturedFrame, video: SourceVideo, watermark: Bool) {
+        guard refineProgress == nil, !isSaving, !refinedIDs.contains(frame.id) else { return }
+        let fps = video.fps ?? 30
+        let range = CaptureTimes.nearby(frame.seconds, fps: fps, in: video.start...video.lastFrame)
+        let config = CaptureConfig(range: range, mode: .interval(1 / fps), watermark: watermark)
+        let total = CaptureTimes.count(config.mode, in: range)
+        guard FrameExtractionService.hasSpace(for: video.pixelSize, count: total) else {
+            refineFailed = true
+            return
+        }
+        refineProgress = 0
+        refineTask = Task {
+            defer { refineProgress = nil }
+            do {
+                let found = try await FrameExtractionService().extract(video, config, in: result.directory) { done in
+                    self.refineProgress = Double(done) / Double(total)
+                }
+                if Task.isCancelled { return }
+                let existing = Set(result.frames.map(\.seconds))
+                result.frames = (result.frames + found.frames.filter { !existing.contains($0.seconds) })
+                    .sorted { $0.seconds < $1.seconds }
+                result.failedCount += found.failedCount
+                refinedIDs.insert(frame.id)
+                // 新畫格還沒有推薦標記，不解除篩選就看不到
+                showsRecommendedOnly = false
+            } catch {
+                if Task.isCancelled { return }
+                log("refine", error)
+                refineFailed = true
+            }
         }
     }
 
     func save(app: AppModel) {
-        guard !isSaving, !selected.isEmpty, activeFrameID == nil, !showDiscardConfirm, app.path.last == .result else { return }
+        guard !isSaving, refineProgress == nil, !selected.isEmpty, activeFrameID == nil, !showDiscardConfirm, app.path.last == .result else { return }
         let urls = selectedURLs
         exportState = .saving
         Task {

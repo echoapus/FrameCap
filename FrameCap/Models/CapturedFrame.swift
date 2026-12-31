@@ -8,7 +8,7 @@ struct CapturedFrame: Identifiable, Sendable {
 
 struct ExtractionResult: Sendable {
     let directory: URL
-    let frames: [CapturedFrame]
-    let failedCount: Int
+    var frames: [CapturedFrame]
+    var failedCount: Int
     var skippedCount = 0
 }

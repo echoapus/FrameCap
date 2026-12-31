@@ -37,9 +37,20 @@ final class ExtractionFlowTests: XCTestCase {
         let model = ResultViewerModel(result: result)
         for index in [1, 4, 5] { model.toggle(result.frames[index].id) }
         show(NavigationStack { ResultViewerScreen(model: model) }.environment(app))
+        // 測試影片沒有人臉，只確認分析會結束
+        try await wait(120) { model.recommended != nil }
+        XCTAssertEqual(model.recommended, [])
         try await screenshot("4-result")
-        show(FullScreenPagerView(model: model, initialID: result.frames[4].id))
+        model.recommended = Set([4, 20, 40].map { result.frames[$0].id })
+        try await screenshot("8-recommended")
+        model.showsRecommendedOnly = true
+        try await screenshot("9-recommended-only")
+        model.showsRecommendedOnly = false
+        show(FullScreenPagerView(model: model, initialID: result.frames[4].id).environment(app))
         try await screenshot("5-fullscreen")
+
+        show(WallpaperScreen(frame: result.frames[40]))
+        try await screenshot("12-wallpaper", settle: .seconds(4))
 
         app.discardResult()
         await app.cleanup?.value
@@ -72,6 +83,33 @@ final class ExtractionFlowTests: XCTestCase {
         XCTAssertEqual(result.frames.count, 48)
         XCTAssertEqual(result.skippedCount, 0)
         XCTAssertEqual(result.failedCount, 0)
+
+        // 只抽 3 張後細抽中間那張：前後各補 11 格，不重複，畫面停在原本那一格
+        let sparse = try await FrameExtractionService().extract(
+            video, CaptureConfig(range: 0...video.lastFrame, mode: .count(3))) { _ in }
+        defer { TempFiles.remove(sparse.directory) }
+        let model = ResultViewerModel(result: sparse)
+        let middle = sparse.frames[1]
+        model.activeFrameID = middle.id
+        show(FullScreenPagerView(model: model, initialID: middle.id).environment(AppModel()))
+        try await screenshot("10-refine")
+        model.showsRecommendedOnly = true
+        model.recommended = [middle.id]
+        model.refine(around: middle, video: video, watermark: false)
+        await model.refineTask?.value
+        try await screenshot("11-refined")
+        XCTAssertFalse(model.refineFailed)
+        XCTAssertNil(model.refineProgress)
+        XCTAssertFalse(model.showsRecommendedOnly)
+        XCTAssertEqual(model.activeFrameID, middle.id)
+        XCTAssertEqual(model.result.frames.count, 25)
+        let near = model.result.frames.map(\.seconds).filter { abs($0 - middle.seconds) < 0.5 }
+        XCTAssertEqual(near.count, 23)
+        for (a, b) in zip(near, near.dropFirst()) { XCTAssertEqual(b - a, 1 / fps, accuracy: 0.001) }
+        for frame in model.result.frames {
+            XCTAssertTrue(frame.url.path.hasPrefix(sparse.directory.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: frame.url.path))
+        }
     }
 
     @MainActor

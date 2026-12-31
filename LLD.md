@@ -23,7 +23,7 @@ FrameCap/                      App target
 │   ├── Picker/     VideoPickerScreen、Movie
 │   ├── Editor/     EditorScreen、EditorModel、PlayerContainerView（包 AVPlayerLayer）、RangeSlider、IntervalConfigSection
 │   ├── Capturing/  CapturingScreen
-│   └── Viewer/     ResultViewerScreen、ResultViewerModel
+│   └── Viewer/     ResultViewerScreen、ResultViewerModel、WallpaperScreen、SaveErrorAlert
 ├── Services/   VideoImportService、FrameExtractionService、CaptureTimes、WatermarkRenderer（含 Timecode）、PhotoLibraryStore、ImageLoader、TempFiles
 └── Models/     CaptureMode、CaptureConfig、SourceVideo、CapturedFrame、ExportState
 FrameCapTests/                 測試 target，與 FrameCap/ 同層，不可加入 App target
@@ -163,7 +163,7 @@ tmp/session/<runID>/<uuid>.jpg   單次抽取
 ```swift
 enum TempFiles {
     static func newImportURL(ext: String) throws -> URL   // 需要時建立資料夾；ext 為空時用 mov
-    static func newRunDirectory() throws -> URL
+    static func newRunDirectory(in parent: URL? = nil) throws -> URL
     static func remove(_ url: URL)                        // 失敗只記 log
     static func removeAll()                               // 清空 tmp 與 Library/Caches；App 啟動與結束時呼叫；停在結果頁時結束不清，避免中斷存圖
 }
@@ -297,7 +297,7 @@ struct FrameExtractionService {
     static func hasSpace(for size: CGSize, count: Int) -> Bool
 
     @concurrent                      // 不論專案的並行預設為何，都離開主執行緒
-    func extract(_ video: SourceVideo, _ config: CaptureConfig,
+    func extract(_ video: SourceVideo, _ config: CaptureConfig, in parent: URL? = nil,
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
         guard !times.isEmpty else { throw ExtractionError.invalidConfig }
@@ -309,7 +309,7 @@ struct FrameExtractionService {
         generator.dynamicRangePolicy = .forceSDR
 
         let dir: URL
-        do { dir = try TempFiles.newRunDirectory() }
+        do { dir = try TempFiles.newRunDirectory(in: parent) }
         catch { log("run directory", error); throw ExtractionError.writeFailed }
         do {
             var frames: [CapturedFrame] = []
@@ -418,13 +418,32 @@ struct PhotoLibraryStore {
 }
 ```
 
-- 勾選：`Set<CapturedFrame.ID>`，預設不選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／取消全選」。
+- 勾選：`Set<CapturedFrame.ID>`，預設不選。點縮圖開全螢幕，點角落圓圈切換勾選；全螢幕也可切換。提供「全選／取消全選」，只作用於目前顯示的畫格。
 - 傳入 `save` 的 URL 由 `result.frames.filter { selected.contains($0.id) }` 取得，維持時間順序。
 - 按儲存時同步設為 `.saving`；0 張或 `.saving` 時停用儲存按鈕，`.saving` 時停用「捨棄」與勾選。任何失敗都改為 `.failed(error)`，恢復操作。
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
 - `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，已略過重複畫格」。
+
+### 推薦畫格 `BestFrames`
+
+- 進入結果頁後在背景逐張分析（長邊降採樣到 1920 px），不擋瀏覽與儲存；離開結果頁即取消。全在裝置上進行。
+- 分數為 Vision `VNDetectFaceCaptureQualityRequest` 中主角臉部的拍攝品質；沒有臉則不列入。主角是最清楚的臉（高度至少為最大臉的 1/3），不是最大的，避免選到前景模糊的人。臉寬至少 80 px 時再以 `VNDetectFaceLandmarksRequest` 量眼睛高寬比，兩眼都低於 0.12 視為閉眼，不列入。
+- 挑選：取分數中位數以上，由高到低，彼此至少相隔 0.5 秒，最多為張數的 1/5（至少 5 張）。
+- 推薦的畫格顯示星號，可切換「只看推薦」；不刪除、不自動勾選。
+- 限制：假設只有一位主角；0.12 與 0.5 秒是初始值，待實機直拍校正。
+
+### 細抽附近畫格
+
+- 全螢幕按「細抽前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
+- 新畫格依時間插入結果，以時間去除重複，並解除「只看推薦」；不重新推薦。每一格只能細抽一次。
+- 檔案放在 `result.directory` 的子資料夾，捨棄時一起刪除。細抽中停用儲存；捨棄會取消細抽。
+
+### 裁成桌布 `Wallpaper`
+
+- 全螢幕按「裁成桌布」開啟預覽：以原始尺寸載入，比例與目前視窗相同，取最大範圍並以主角的臉為中心（沒有臉則置中），可拖曳調整。看到的範圍就是存下的範圍，不縮放。
+- 儲存時裁切並寫成 JPEG，經 `PhotoLibraryStore` 存入後刪除暫存檔；錯誤提示與結果頁共用 `saveErrorAlert`。
 
 縮圖與全螢幕圖共用一個 `actor ImageLoader`，以 `CGImageSourceCreateThumbnailAtIndex` 降採樣（`FromImageAlways`、`ShouldCacheImmediately`、`MaxPixelSize`）。由 `ResultViewerModel` 持有唯一一個；解碼是同步的，actor 因此一次只解一張。
 

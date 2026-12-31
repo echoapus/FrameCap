@@ -1,11 +1,9 @@
 import SwiftUI
-import UIKit
 
 @MainActor
 struct ResultViewerScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.openURL) private var openURL
     @State private var model: ResultViewerModel
     @State private var gridWidth: CGFloat = 0
 
@@ -44,14 +42,17 @@ struct ResultViewerScreen: View {
                     .background(.quaternary.opacity(0.4))
             }
 
+            recommendationBar
+
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 2) {
-                        ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                        ForEach(Array(model.visibleFrames.enumerated()), id: \.element.id) { index, frame in
                             FrameThumbnailCell(
                                 index: index,
                                 frame: frame,
                                 isSelected: model.selected.contains(frame.id),
+                                isRecommended: model.isRecommended(frame.id),
                                 isSaving: model.isSaving,
                                 maxPixel: cellMaxPixel,
                                 imageLoader: model.imageLoader,
@@ -68,6 +69,7 @@ struct ResultViewerScreen: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
         }
+        .task(priority: .utility) { await model.findRecommended() }
         .navigationTitle("已選 \(model.selectedCount) / \(model.result.frames.count)")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -86,6 +88,7 @@ struct ResultViewerScreen: View {
                 ) {
                     Button("捨棄", role: .destructive) {
                         guard !model.isSaving else { return }
+                        model.refineTask?.cancel()
                         app.discardResult()
                     }
                     Button("取消", role: .cancel) {}
@@ -106,7 +109,7 @@ struct ResultViewerScreen: View {
                              : model.selectedCount == 0 ? "選取要儲存的畫格" : "儲存 \(model.selectedCount) 張")
             }
             .primaryButton()
-            .disabled(model.selectedCount == 0 || model.isSaving)
+            .disabled(model.selectedCount == 0 || model.isSaving || model.refineProgress != nil)
         }
         .fullScreenCover(
             isPresented: Binding(
@@ -116,46 +119,33 @@ struct ResultViewerScreen: View {
         ) {
             FullScreenPagerView(model: model, initialID: model.activeFrameID)
         }
-        .alert(
-            saveErrorTitle(activeSaveError),
-            isPresented: Binding(
-                get: { activeSaveError != nil },
-                set: { if !$0 { model.clearSaveError() } }
-            ),
-            presenting: activeSaveError
-        ) { error in
-            if error == .denied {
-                Button("前往設定") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
+        .saveErrorAlert(Binding(
+            get: { activeSaveError },
+            set: { if $0 == nil { model.clearSaveError() } }
+        ))
+    }
+
+    private var recommendationBar: some View {
+        HStack {
+            if let recommended = model.recommended {
+                if recommended.isEmpty {
+                    Text("沒有找到可推薦的畫格")
+                } else {
+                    Toggle(isOn: $model.showsRecommendedOnly) {
+                        Label("只看推薦（\(recommended.count) 張）", systemImage: "star.fill")
                     }
+                    .foregroundStyle(.primary)
+                    .disabled(model.isSaving)
                 }
-                Button("取消", role: .cancel) {}
             } else {
-                Button("確定", role: .cancel) {}
+                ProgressView()
+                Text("正在找推薦的畫格…")
             }
-        } message: { error in
-            Text(saveErrorMessage(error))
         }
-    }
-
-    private func saveErrorTitle(_ error: SaveError?) -> LocalizedStringKey {
-        switch error {
-        case .denied: "沒有「照片」權限"
-        case .restricted: "無法存取「照片」"
-        case .failed, .none: "儲存失敗"
-        }
-    }
-
-    private func saveErrorMessage(_ error: SaveError) -> LocalizedStringKey {
-        switch error {
-        case .denied:
-            "需要「照片」加入權限才能儲存圖片，請前往「設定」開啟權限。"
-        case .restricted:
-            "此裝置限制存取「照片」，無法儲存圖片。"
-        case .failed:
-            "儲存失敗，請確認儲存空間足夠後再試。"
-        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
     }
 }
 
@@ -164,6 +154,7 @@ private struct FrameThumbnailCell: View {
     let index: Int
     let frame: CapturedFrame
     let isSelected: Bool
+    let isRecommended: Bool
     let isSaving: Bool
     let maxPixel: Int
     let imageLoader: ImageLoader
@@ -193,6 +184,17 @@ private struct FrameThumbnailCell: View {
                     Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if isRecommended {
+                    Image(systemName: "star.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                        .padding(5)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .padding(6)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 Text(Timecode.string(frame.seconds))
                     .font(.caption2.monospacedDigit())
@@ -218,7 +220,8 @@ private struct FrameThumbnailCell: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
+        .accessibilityLabel(isRecommended ? "第 \(index + 1) 張，\(Timecode.string(frame.seconds))，推薦"
+                            : "第 \(index + 1) 張，\(Timecode.string(frame.seconds))")
         .accessibilityValue(isSelected ? "已勾選" : "未勾選")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onTap() }
@@ -238,12 +241,14 @@ private struct FrameThumbnailCell: View {
 
 @MainActor
 struct FullScreenPagerView: View {
-    let model: ResultViewerModel
+    @Bindable var model: ResultViewerModel
+    @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var displayScale
     @State private var currentID: CapturedFrame.ID?
     @State private var longEdge: CGFloat = 0
     @State private var scrolling = false
     @State private var showsControls = true
+    @State private var wallpaperFrame: CapturedFrame?
 
     init(model: ResultViewerModel, initialID: CapturedFrame.ID?) {
         self.model = model
@@ -252,7 +257,7 @@ struct FullScreenPagerView: View {
 
     private var currentIndex: Int? {
         guard let currentID else { return nil }
-        return model.result.frames.firstIndex { $0.id == currentID }
+        return model.visibleFrames.firstIndex { $0.id == currentID }
     }
 
     private var maxPixel: Int {
@@ -266,7 +271,7 @@ struct FullScreenPagerView: View {
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(Array(model.result.frames.enumerated()), id: \.element.id) { index, frame in
+                    ForEach(Array(model.visibleFrames.enumerated()), id: \.element.id) { index, frame in
                         let shouldLoad = currentIndex.map { abs($0 - index) <= 1 } ?? false
                         FullScreenPageCell(
                             frame: frame,
@@ -313,7 +318,7 @@ struct FullScreenPagerView: View {
                     Spacer()
 
                     if let currentIndex {
-                        pill("\(currentIndex + 1) / \(model.result.frames.count)")
+                        pill("\(currentIndex + 1) / \(model.visibleFrames.count)")
                     }
                 }
 
@@ -321,7 +326,13 @@ struct FullScreenPagerView: View {
 
                 // 勾選放在底部，單手瀏覽時按得到
                 if let currentIndex {
-                    let frame = model.result.frames[currentIndex]
+                    let frame = model.visibleFrames[currentIndex]
+                    HStack {
+                        refineButton(frame)
+                        Button { wallpaperFrame = frame } label: { actionLabel(Label("裁成桌布", systemImage: "crop")) }
+                            .buttonStyle(.plain)
+                            .disabled(scrolling)
+                    }
                     HStack {
                         pill(Timecode.string(frame.seconds))
                         Spacer()
@@ -337,6 +348,40 @@ struct FullScreenPagerView: View {
             .allowsHitTesting(showsControls)
         }
         .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longEdge = $0 }
+        .fullScreenCover(item: $wallpaperFrame) { WallpaperScreen(frame: $0) }
+        .alert("無法細抽，請確認儲存空間足夠後再試", isPresented: $model.refineFailed) {
+            Button("確定", role: .cancel) {}
+        }
+    }
+
+    private func refineButton(_ frame: CapturedFrame) -> some View {
+        let isRefined = model.refinedIDs.contains(frame.id)
+        return Button {
+            if let session = app.session {
+                model.refine(around: frame, video: session.video, watermark: session.config.watermark)
+            }
+        } label: {
+            actionLabel(Group {
+                if let progress = model.refineProgress {
+                    Text("正在細抽… \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                } else if isRefined {
+                    Label("附近畫格都已加入", systemImage: "checkmark")
+                } else {
+                    Label("細抽前後 0.5 秒", systemImage: "plus.magnifyingglass")
+                }
+            })
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isSaving || scrolling || isRefined || model.refineProgress != nil)
+    }
+
+    private func actionLabel(_ content: some View) -> some View {
+        content
+            .font(.subheadline.monospacedDigit())
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .glassSurface(in: Capsule())
+            .contentShape(Capsule())
     }
 
     private func pill(_ text: String) -> some View {
