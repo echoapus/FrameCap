@@ -9,7 +9,7 @@ final class BestFramesTests: XCTestCase {
     }
 
     func testLimitsPicks() {
-        XCTAssertEqual(BestFrames.pick(times: (0..<100).map(Double.init), scores: Array(repeating: 0.5, count: 100)).count, 10)
+        XCTAssertEqual(BestFrames.pick(times: (0..<100).map(Double.init), scores: Array(repeating: 0.5, count: 100)).count, 20)
         XCTAssertEqual(BestFrames.pick(times: [0], scores: [0.1]), [0])
         XCTAssertEqual(BestFrames.pick(times: [0, 1], scores: [nil, nil]), [])
         XCTAssertEqual(BestFrames.pick(times: [], scores: []), [])

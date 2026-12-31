@@ -19,7 +19,7 @@ enum BestFrames {
     /// shortcut: 以相隔 0.5 秒代表「畫面不同」，並假設只有一位主角；要支援多人舞台時改為比對人臉。
     static func pick(times: [Double], scores: [Float?]) -> [Int] {
         let ranked = scores.indices.filter { scores[$0] != nil }.sorted { scores[$0]! > scores[$1]! }
-        let limit = max(3, times.count / 10)
+        let limit = max(5, times.count / 5)
         var picked: [Int] = []
         for index in ranked.prefix((ranked.count + 1) / 2) where picked.count < limit {
             if picked.allSatisfy({ abs(times[$0] - times[index]) >= 0.5 }) { picked.append(index) }
