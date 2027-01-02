@@ -15,6 +15,35 @@ final class BestFramesTests: XCTestCase {
         XCTAssertEqual(BestFrames.pick(times: [], scores: []), [])
     }
 
+    @MainActor
+    func testScoresWhileFramesArriveWithinLimit() async {
+        let frames = (0..<20).map { CapturedFrame(id: UUID(), url: .temporaryDirectory, seconds: Double($0)) }
+        let (stream, feed) = AsyncStream.makeStream(of: CapturedFrame.self)
+        let running = Running()
+        let search = Task {
+            await BestFrames.find(in: stream) { frame in
+                await running.start()
+                // 越前面的越慢完成，確認分數不會配錯張
+                try? await Task.sleep(for: .milliseconds(40 - 2 * Int(frame.seconds)))
+                await running.stop()
+                return frame.seconds == 3 ? nil : Float(frame.seconds)
+            }
+        }
+        frames.forEach { feed.yield($0) }
+        feed.finish()
+        let found = await search.value
+        XCTAssertEqual(found, Set(frames.suffix(5).map(\.id)))
+        let peak = await running.peak
+        XCTAssertEqual(peak, BestFrames.maxConcurrent)
+    }
+
+    private actor Running {
+        private var count = 0
+        private(set) var peak = 0
+        func start() { count += 1; peak = max(peak, count) }
+        func stop() { count -= 1 }
+    }
+
     func testMainFaceIsClearestNotLargest() {
         XCTAssertEqual(BestFrames.mainFace([(0.4, 0.1), (0.2, 0.7)]), 1)   // 前景模糊的大臉
         XCTAssertEqual(BestFrames.mainFace([(0.4, 0.5), (0.05, 0.9)]), 0)  // 遠處的人太小

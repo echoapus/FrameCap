@@ -3,16 +3,36 @@ import Vision
 
 /// 找出臉部清楚、沒閉眼的畫格。只供推薦，不刪除也不勾選；分析全在裝置上進行。
 enum BestFrames {
+    /// 同時評分的張數上限，避免和抽格搶記憶體。
+    static let maxConcurrent = 2
+
+    /// 邊抽邊評：`frames` 每送來一張就排入評分，全部評完後才一起比較。
     @concurrent
-    static func find(in frames: [CapturedFrame]) async -> Set<CapturedFrame.ID> {
+    static func find(in frames: AsyncStream<CapturedFrame>) async -> Set<CapturedFrame.ID> {
         let loader = ImageLoader()
-        var scores: [Float?] = []
-        for frame in frames {
-            guard !Task.isCancelled else { return [] }
+        return await find(in: frames) { frame in
             let image = await loader.load(frame.url, maxPixel: 1920)
-            scores.append(image.flatMap { image in autoreleasepool { score(image) } })
+            return image.flatMap { image in autoreleasepool { score(image) } }
         }
-        return Set(pick(times: frames.map(\.seconds), scores: scores).map { frames[$0].id })
+    }
+
+    @concurrent
+    static func find(in frames: AsyncStream<CapturedFrame>,
+                     scoring: @escaping @Sendable (CapturedFrame) async -> Float?) async -> Set<CapturedFrame.ID> {
+        await withTaskGroup(of: (Int, Float?).self) { group in
+            var received: [CapturedFrame] = []
+            var scores: [Float?] = []
+            for await frame in frames {
+                if received.count >= maxConcurrent, let (index, score) = await group.next() { scores[index] = score }
+                let index = received.count
+                received.append(frame)
+                scores.append(nil)
+                group.addTask { (index, await scoring(frame)) }
+            }
+            for await (index, score) in group { scores[index] = score }
+            guard !Task.isCancelled else { return [] }
+            return Set(pick(times: received.map(\.seconds), scores: scores).map { received[$0].id })
+        }
     }
 
     /// 依分數由高到低挑選。分數只適合同一支影片內互相比較，所以取中位數以上，不設固定門檻。

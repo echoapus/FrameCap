@@ -18,8 +18,11 @@ final class ResultViewerModel {
     var refineFailed = false
     let imageLoader = ImageLoader()
 
-    init(result: ExtractionResult) {
+    private let recommendation: Task<Set<CapturedFrame.ID>, Never>?
+
+    init(result: ExtractionResult, recommendation: Task<Set<CapturedFrame.ID>, Never>? = nil) {
         self.result = result
+        self.recommendation = recommendation
     }
 
     var selectedCount: Int {
@@ -68,7 +71,7 @@ final class ResultViewerModel {
 
     func findRecommended() async {
         guard recommended == nil else { return }
-        let found = await BestFrames.find(in: result.frames)
+        let found = await recommendation?.value ?? []
         if !Task.isCancelled { recommended = found }
     }
 

@@ -34,7 +34,7 @@ final class ExtractionFlowTests: XCTestCase {
         XCTAssertEqual(result.failedCount, 0)
         XCTAssertEqual(try XCTUnwrap(result.frames.last).seconds, 89.0 / 30, accuracy: 0.001)
 
-        let model = ResultViewerModel(result: result)
+        let model = ResultViewerModel(result: result, recommendation: app.session?.recommendation)
         for index in [1, 4, 5] { model.toggle(result.frames[index].id) }
         show(NavigationStack { ResultViewerScreen(model: model) }.environment(app))
         // 測試影片沒有人臉，只確認分析會結束

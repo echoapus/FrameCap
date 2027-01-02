@@ -43,7 +43,7 @@ struct RootView: View {
                         CapturingScreen()
                     case .result:
                         if let session = app.session, let result = session.result {
-                            ResultViewerScreen(model: ResultViewerModel(result: result))
+                            ResultViewerScreen(model: ResultViewerModel(result: result, recommendation: session.recommendation))
                         }
                     }
                 }

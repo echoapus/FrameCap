@@ -65,13 +65,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Based on %1$@ fps, about %2$@ sec"
+            "value" : "About %2$@ sec at %1$@ fps"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ fpsで計算、約%2$@秒"
+            "value" : "%1$@ fpsで約%2$@秒"
           }
         },
         "ko" : {
@@ -97,13 +97,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Save %lld Frame"
+                  "value" : "Save %lld Photo"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Save %lld Frames"
+                  "value" : "Save %lld Photos"
                 }
               }
             }
@@ -164,19 +164,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The images couldn’t be saved. Make sure you have enough storage, then try again."
+            "value" : "Couldn’t save your photos. Check your available storage and try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画像を保存できませんでした。ストレージの空き容量を確認してから、もう一度お試しください。"
+            "value" : "写真を保存できませんでした。空き容量を確認して、もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미지를 저장할 수 없습니다. 저장 공간이 충분한지 확인한 후 다시 시도하세요."
+            "value" : "사진을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
@@ -199,7 +199,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ストレージの空き容量不足"
+            "value" : "空き容量が足りません"
           }
         },
         "ko" : {
@@ -234,7 +234,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전체 선택"
+            "value" : "모두 선택"
           }
         },
         "zh-Hant" : {
@@ -245,7 +245,7 @@
         }
       }
     },
-    "共 %lld 張，已略過重複畫格" : {
+    "共 %lld 張，重複的已略過" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -254,13 +254,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld frame captured, repeats skipped"
+                  "value" : "%lld photo (duplicates skipped)"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld frames captured, repeats skipped"
+                  "value" : "%lld photos (duplicates skipped)"
                 }
               }
             }
@@ -269,19 +269,19 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全%lld枚（重複するフレームは省きました）"
+            "value" : "全%lld枚（重複は除く）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "총 %lld장(중복 프레임 제외)"
+            "value" : "총 %lld장(중복 제외)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共 %lld 張，已略過重複畫格"
+            "value" : "共 %lld 張，重複的已略過"
           }
         }
       }
@@ -379,19 +379,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sampling mode"
+            "value" : "Capture method"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出し方法"
+            "value" : "キャプチャ方法"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출 방식"
+            "value" : "캡처 방식"
           }
         },
         "zh-Hant" : {
@@ -489,31 +489,31 @@
         }
       }
     },
-    "取消會捨棄已擷取的畫格" : {
+    "取消後，已截的照片不會保留" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Canceling discards the frames captured so far"
+            "value" : "If you cancel, you’ll lose the photos captured so far."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キャンセルすると、切り出したフレームは破棄されます"
+            "value" : "キャンセルすると、ここまでにキャプチャした写真は残りません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "취소하면 추출한 프레임이 삭제됩니다"
+            "value" : "취소하면 지금까지 캡처한 사진은 남지 않아요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消會捨棄已擷取的畫格"
+            "value" : "取消後，已截的照片不會保留"
           }
         }
       }
@@ -536,7 +536,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장수로 지정"
+            "value" : "사진 수로 지정"
           }
         },
         "zh-Hant" : {
@@ -582,19 +582,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adds the video time in the bottom-right corner"
+            "value" : "Adds the video time to the bottom right of each photo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "右下にビデオの時間を表示します"
+            "value" : "写真の右下にビデオの再生時間を入れます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오른쪽 아래에 비디오 시간을 표시합니다"
+            "value" : "사진 오른쪽 아래에 비디오 재생 시간을 표시해요"
           }
         },
         "zh-Hant" : {
@@ -640,19 +640,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Captures %lld frames"
+            "value" : "Photos to capture: %lld"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld枚切り出します"
+            "value" : "%lld枚キャプチャします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld장을 추출합니다"
+            "value" : "%lld장 캡처 예정"
           }
         },
         "zh-Hant" : {
@@ -663,31 +663,31 @@
         }
       }
     },
-    "將產生 1 張（起點的畫格）" : {
+    "將產生 1 張（起點的畫面）" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Captures 1 frame (at the start point)"
+            "value" : "Captures 1 photo at the start of the range"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1枚切り出します（開始位置のフレーム）"
+            "value" : "開始位置で1枚キャプチャします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1장을 추출합니다(시작 지점의 프레임)"
+            "value" : "시작 지점에서 1장 캡처 예정"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將產生 1 張（起點的畫格）"
+            "value" : "將產生 1 張（起點的畫面）"
           }
         }
       }
@@ -730,13 +730,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Saved %lld frame to Photos"
+                  "value" : "Saved %lld photo to Photos"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Saved %lld frames to Photos"
+                  "value" : "Saved %lld photos to Photos"
                 }
               }
             }
@@ -751,7 +751,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld장을 사진 앱에 저장했습니다"
+            "value" : "사진 앱에 %lld장 저장됨"
           }
         },
         "zh-Hant" : {
@@ -826,7 +826,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frames"
+            "value" : "Number of photos"
           }
         },
         "ja" : {
@@ -838,7 +838,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장수"
+            "value" : "사진 수"
           }
         },
         "zh-Hant" : {
@@ -884,19 +884,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep the Stars at\nTheir Most Beautiful"
+            "value" : "Keep Your Favorite\nStage Moments"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "星のいちばん\n美しい姿を残そう"
+            "value" : "推しが輝く瞬間を\n写真に残そう"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "별의 가장 아름다운\n모습을 남기세요"
+            "value" : "최애가 빛나는 순간을\n사진으로 간직해요"
           }
         },
         "zh-Hant" : {
@@ -954,7 +954,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "삭제"
+            "value" : "버리기"
           }
         },
         "zh-Hant" : {
@@ -1023,89 +1023,89 @@
         }
       }
     },
-    "擷取中" : {
+    "截圖中" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capturing"
+            "value" : "Capturing photos"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出し中"
+            "value" : "キャプチャ中"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출 중"
+            "value" : "캡처 중"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取中"
+            "value" : "截圖中"
           }
         }
       }
     },
-    "擷取中斷，請再試一次" : {
+    "截圖中斷，請再試一次" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The capture was interrupted. Try again."
+            "value" : "Capture was interrupted. Try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出しが中断されました。もう一度お試しください。"
+            "value" : "キャプチャが中断されました。もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출이 중단되었습니다. 다시 시도하세요."
+            "value" : "캡처가 중단됐어요. 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取中斷，請再試一次"
+            "value" : "截圖中斷，請再試一次"
           }
         }
       }
     },
-    "擷取失敗，請再試一次" : {
+    "截圖失敗，請再試一次" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The capture failed. Try again."
+            "value" : "Couldn’t capture photos. Try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出しに失敗しました。もう一度お試しください。"
+            "value" : "キャプチャできませんでした。もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출하지 못했습니다. 다시 시도하세요."
+            "value" : "캡처하지 못했어요. 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取失敗，請再試一次"
+            "value" : "截圖失敗，請再試一次"
           }
         }
       }
@@ -1116,19 +1116,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timecode Watermark"
+            "value" : "Show Video Time"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムコードの透かし"
+            "value" : "再生時間を入れる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "타임코드 워터마크"
+            "value" : "재생 시간 표시"
           }
         },
         "zh-Hant" : {
@@ -1174,7 +1174,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The limit is %lld frames. Enter a smaller number."
+            "value" : "You can capture up to %lld photos. Choose a smaller number."
           }
         },
         "ja" : {
@@ -1186,7 +1186,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "최대 %lld장입니다. 장수를 줄이세요."
+            "value" : "최대 %lld장까지 캡처할 수 있어요. 사진 수를 줄여 주세요."
           }
         },
         "zh-Hant" : {
@@ -1284,31 +1284,31 @@
         }
       }
     },
-    "正在擷取畫格…" : {
+    "正在截圖…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capturing frames…"
+            "value" : "Capturing photos…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フレームを切り出し中…"
+            "value" : "キャプチャ中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "프레임 추출 중…"
+            "value" : "캡처 중…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在擷取畫格…"
+            "value" : "正在截圖…"
           }
         }
       }
@@ -1348,19 +1348,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Access to Photos is restricted on this device, so images can’t be saved."
+            "value" : "This device restricts access to Photos, so your photos can’t be saved."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデバイスでは「写真」へのアクセスが制限されているため、画像を保存できません。"
+            "value" : "このデバイスでは「写真」へのアクセスが制限されているため、写真を保存できません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 기기에서는 사진 접근이 제한되어 있어 이미지를 저장할 수 없습니다."
+            "value" : "이 기기에서는 사진 앱 접근이 제한되어 사진을 저장할 수 없어요."
           }
         },
         "zh-Hant" : {
@@ -1435,19 +1435,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The images couldn’t be written. Make sure you have enough storage, then try again."
+            "value" : "Couldn’t save your photos. Check your available storage and try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画像を書き込めませんでした。ストレージの空き容量を確認してから、もう一度お試しください。"
+            "value" : "写真を保存できませんでした。空き容量を確認して、もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미지를 기록할 수 없습니다. 저장 공간이 충분한지 확인한 후 다시 시도하세요."
+            "value" : "사진을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
@@ -1493,19 +1493,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The video couldn’t be loaded. If it’s in iCloud, download it in the Photos app first, and make sure you have enough storage."
+            "value" : "Couldn’t load the video. If it’s in iCloud, download it in the Photos app first. Also check that you have enough storage."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ビデオを読み込めませんでした。iCloudにある場合は、先に「写真」アプリでダウンロードし、ストレージの空き容量が十分にあることを確認してください。"
+            "value" : "ビデオを読み込めませんでした。iCloudにある場合は、先に「写真」アプリでこのデバイスにダウンロードしてください。空き容量も確認してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비디오를 불러올 수 없습니다. iCloud에 있는 비디오라면 먼저 사진 앱에서 다운로드하고 저장 공간이 충분한지 확인하세요."
+            "value" : "비디오를 불러오지 못했어요. iCloud에 있다면 먼저 사진 앱에서 이 기기에 다운로드해 주세요. 저장 공간도 확인해 주세요."
           }
         },
         "zh-Hant" : {
@@ -1603,31 +1603,31 @@
         }
       }
     },
-    "確定要捨棄這次擷取的畫格嗎？" : {
+    "確定不要這次截的照片嗎？" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Discard the captured frames?"
+            "value" : "Discard the photos from this capture?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出したフレームを破棄しますか？"
+            "value" : "今回キャプチャした写真を破棄しますか？"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출한 프레임을 삭제하시겠습니까?"
+            "value" : "이번에 캡처한 사진을 버릴까요?"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確定要捨棄這次擷取的畫格嗎？"
+            "value" : "確定不要這次截的照片嗎？"
           }
         }
       }
@@ -1667,7 +1667,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frame %1$lld, %2$@"
+            "value" : "Photo %1$lld, %2$@"
           }
         },
         "ja" : {
@@ -1679,7 +1679,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld번째 프레임, %2$@"
+            "value" : "%1$lld번째 사진, %2$@"
           }
         },
         "zh-Hant" : {
@@ -1699,13 +1699,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "About %lld frame"
+                  "value" : "About %lld photo"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "About %lld frames"
+                  "value" : "About %lld photos"
                 }
               }
             }
@@ -1789,13 +1789,13 @@
         }
       }
     },
-    "裝置剩餘空間不足，請釋放空間或減少擷取張數後再試" : {
+    "裝置剩餘空間不足，請釋放空間或減少截圖張數後再試" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device doesn’t have enough free space. Free up space or capture fewer frames, then try again."
+            "value" : "Storage is low. Free up space or capture fewer photos, then try again."
           }
         },
         "ja" : {
@@ -1807,13 +1807,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "기기의 저장 공간이 부족합니다. 공간을 확보하거나 추출할 프레임 수를 줄인 후 다시 시도하세요."
+            "value" : "저장 공간이 부족해요. 공간을 확보하거나 사진 수를 줄인 뒤 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "裝置剩餘空間不足，請釋放空間或減少擷取張數後再試"
+            "value" : "裝置剩餘空間不足，請釋放空間或減少截圖張數後再試"
           }
         }
       }
@@ -1859,13 +1859,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1〜%lldの枚数を入力してください"
+            "value" : "1〜%lldの数字を入力してください"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1에서 %lld 사이의 장수를 입력하세요"
+            "value" : "1부터 %lld까지의 숫자를 입력해 주세요"
           }
         },
         "zh-Hant" : {
@@ -1940,7 +1940,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over %lld frames. Use a longer interval or a shorter range."
+            "value" : "Over %lld photos. Use a longer interval or a shorter range."
           }
         },
         "ja" : {
@@ -1952,7 +1952,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld장을 초과합니다. 간격을 늘리거나 구간을 줄이세요."
+            "value" : "%lld장이 넘어요. 간격을 늘리거나 구간을 줄여 주세요."
           }
         },
         "zh-Hant" : {
@@ -1963,31 +1963,31 @@
         }
       }
     },
-    "這個區間無法取得任何畫格" : {
+    "這段影片截不到照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No frames could be captured from this range."
+            "value" : "Couldn’t capture any photos from this range."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この範囲からフレームを切り出せませんでした。"
+            "value" : "この範囲では写真をキャプチャできませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 구간에서 프레임을 추출할 수 없습니다."
+            "value" : "이 구간에서는 사진을 캡처하지 못했어요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個區間無法取得任何畫格"
+            "value" : "這段影片截不到照片"
           }
         }
       }
@@ -2010,7 +2010,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 파일에는 사용할 수 있는 영상이 없습니다."
+            "value" : "이 파일에는 사용할 수 있는 영상이 없어요."
           }
         },
         "zh-Hant" : {
@@ -2027,19 +2027,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a range and capture up to %lld frames at a time.\nThen save your picks to Photos."
+            "value" : "Choose a range to capture up to %lld photos at once.\nSave your favorites to Photos."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "範囲を選んで、一度に最大%lld枚まで。\n気に入ったものを「写真」に保存できます。"
+            "value" : "範囲を選んで、一度に最大%lld枚までキャプチャ。\n気に入った写真を「写真」に保存できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구간을 선택해 한 번에 최대 %lld장까지 추출하고\n마음에 드는 프레임을 사진 앱에 저장하세요."
+            "value" : "구간을 골라 한 번에 최대 %lld장까지 캡처하고\n마음에 드는 사진을 사진 앱에 저장해 보세요."
           }
         },
         "zh-Hant" : {
@@ -2079,31 +2079,31 @@
         }
       }
     },
-    "選取要儲存的畫格" : {
+    "選取要儲存的照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select frames to save"
+            "value" : "Select photos to save"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存するフレームを選択"
+            "value" : "保存する写真を選択"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "저장할 프레임 선택"
+            "value" : "저장할 사진 선택"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選取要儲存的畫格"
+            "value" : "選取要儲存的照片"
           }
         }
       }
@@ -2137,60 +2137,60 @@
         }
       }
     },
-    "重複的畫格會略過" : {
+    "重複的畫面會略過" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Repeated frames will be skipped"
+            "value" : "Duplicate photos are skipped"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重複するフレームは省かれます"
+            "value" : "同じ写真はスキップします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "중복된 프레임은 건너뜁니다"
+            "value" : "중복 사진은 건너뛰어요"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重複的畫格會略過"
+            "value" : "重複的畫面會略過"
           }
         }
       }
     },
-    "開始擷取" : {
+    "開始截圖" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start Capture"
+            "value" : "Capture Photos"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切り出しを開始"
+            "value" : "キャプチャ開始"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출 시작"
+            "value" : "캡처 시작"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始擷取"
+            "value" : "開始截圖"
           }
         }
       }
@@ -2300,7 +2300,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "간격은 %@초 이상이어야 합니다"
+            "value" : "간격을 %@초 이상으로 설정해 주세요"
           }
         },
         "zh-Hant" : {
@@ -2329,7 +2329,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "간격은 1프레임 이상이어야 합니다"
+            "value" : "간격을 1프레임 이상으로 설정해 주세요"
           }
         },
         "zh-Hant" : {
@@ -2375,19 +2375,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FrameCap needs permission to add to Photos to save images. You can allow this in Settings."
+            "value" : "To save your photos, allow FrameCap to add photos in Settings."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画像を保存するには「写真」への追加を許可する必要があります。「設定」で許可してください。"
+            "value" : "写真を保存するには、「設定」でFrameCapに写真の追加を許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미지를 저장하려면 사진 추가 권한이 필요합니다. 설정에서 권한을 허용하세요."
+            "value" : "사진을 저장하려면 설정에서 FrameCap에 사진 추가 권한을 허용해 주세요."
           }
         },
         "zh-Hant" : {
@@ -2404,7 +2404,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Best picks only (%lld)"
+            "value" : "Top picks only (%lld)"
           }
         },
         "ja" : {
@@ -2427,60 +2427,60 @@
         }
       }
     },
-    "正在找推薦的畫格…" : {
+    "正在幫你挑好照片…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finding the best frames…"
+            "value" : "Finding top picks…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "おすすめのフレームを探しています…"
+            "value" : "おすすめの写真を選んでいます…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추천 프레임을 찾는 중…"
+            "value" : "추천 사진 고르는 중…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在找推薦的畫格…"
+            "value" : "正在幫你挑好照片…"
           }
         }
       }
     },
-    "沒有找到可推薦的畫格" : {
+    "這次沒有挑到推薦的照片" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No frames to recommend"
+            "value" : "No top picks this time"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "おすすめのフレームは見つかりませんでした"
+            "value" : "今回はおすすめの写真が見つかりませんでした"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추천할 프레임을 찾지 못했습니다"
+            "value" : "이번에는 추천할 사진을 찾지 못했어요"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有找到可推薦的畫格"
+            "value" : "這次沒有挑到推薦的照片"
           }
         }
       }
@@ -2491,7 +2491,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frame %1$lld, %2$@, best pick"
+            "value" : "Photo %1$lld, %2$@, top pick"
           }
         },
         "ja" : {
@@ -2503,7 +2503,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld번째 프레임, %2$@, 추천"
+            "value" : "%1$lld번째 사진, %2$@, 추천"
           }
         },
         "zh-Hant" : {
@@ -2514,118 +2514,118 @@
         }
       }
     },
-    "細抽前後 0.5 秒" : {
+    "截圖前後 0.5 秒" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get Nearby Frames"
+            "value" : "Capture ±0.5s"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前後0.5秒を全コマ抽出"
+            "value" : "前後0.5秒をキャプチャ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앞뒤 0.5초 모든 프레임 추출"
+            "value" : "앞뒤 0.5초 캡처"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "細抽前後 0.5 秒"
+            "value" : "截圖前後 0.5 秒"
           }
         }
       }
     },
-    "正在細抽… %@" : {
+    "正在截圖… %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Getting frames… %@"
+            "value" : "Capturing photos… %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "抽出中… %@"
+            "value" : "キャプチャ中… %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추출 중… %@"
+            "value" : "캡처 중… %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在細抽… %@"
+            "value" : "正在截圖… %@"
           }
         }
       }
     },
-    "附近畫格都已加入" : {
+    "前後的照片都加入了" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nearby frames added"
+            "value" : "Nearby photos added"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前後のフレームを追加済み"
+            "value" : "前後の写真を追加しました"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "주변 프레임 추가됨"
+            "value" : "앞뒤 사진 추가됨"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附近畫格都已加入"
+            "value" : "前後的照片都加入了"
           }
         }
       }
     },
-    "無法細抽，請確認儲存空間足夠後再試" : {
+    "無法截圖，請確認儲存空間足夠後再試" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't get nearby frames. Check that you have enough storage and try again."
+            "value" : "Couldn’t capture nearby photos. Check your available storage and try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前後のフレームを抽出できませんでした。空き容量を確認して、もう一度お試しください。"
+            "value" : "前後の写真をキャプチャできませんでした。空き容量を確認して、もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "주변 프레임을 추출할 수 없습니다. 저장 공간을 확인한 후 다시 시도하세요."
+            "value" : "앞뒤 사진을 캡처하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法細抽，請確認儲存空間足夠後再試"
+            "value" : "無法截圖，請確認儲存空間足夠後再試"
           }
         }
       }
@@ -2665,7 +2665,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag to adjust"
+            "value" : "Drag to reposition"
           }
         },
         "ja" : {
@@ -2677,7 +2677,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "드래그하여 위치 조정"
+            "value" : "드래그해 위치 조정"
           }
         },
         "zh-Hant" : {

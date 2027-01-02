@@ -31,10 +31,10 @@ struct CapturingScreen: View {
                 .frame(width: verticalSizeClass == .compact ? 150 : 220, height: verticalSizeClass == .compact ? 150 : 220)
                 .accessibilityElement(children: .combine)
 
-                Text("正在擷取畫格…")
+                Text("正在截圖…")
                     .font(.headline)
 
-                Text("取消會捨棄已擷取的畫格")
+                Text("取消後，已截的照片不會保留")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -53,7 +53,7 @@ struct CapturingScreen: View {
             }
             .secondaryButton()
         }
-        .navigationTitle("擷取中")
+        .navigationTitle("截圖中")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
     }

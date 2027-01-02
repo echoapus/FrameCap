@@ -107,7 +107,7 @@ struct EditorScreen: View {
             Button {
                 startCapture()
             } label: {
-                PrimaryLabel(title: "開始擷取")
+                PrimaryLabel(title: "開始截圖")
             }
             .primaryButton()
             .disabled(!canStart)
@@ -123,7 +123,7 @@ struct EditorScreen: View {
         .alert("儲存空間不足", isPresented: $spaceError) {
             Button("確定", role: .cancel) {}
         } message: {
-            Text("裝置剩餘空間不足，請釋放空間或減少擷取張數後再試")
+            Text("裝置剩餘空間不足，請釋放空間或減少截圖張數後再試")
         }
     }
 

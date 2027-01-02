@@ -210,7 +210,9 @@ enum Route: Hashable { case editor, capturing, result }
             await previous?.value                  // 等舊任務放掉手上那一張，記憶體才不會疊加
             if Task.isCancelled { return }
             do {
-                let r = try await FrameExtractionService().extract(video, config) { done in
+                // scoring：同時進行的推薦評分，見「推薦畫格」；失敗或取消時一併取消
+                let r = try await FrameExtractionService().extract(
+                    video, config, onFrame: { feed.yield($0) }) { done in
                     if !Task.isCancelled { self.done = done }
                 }
                 if Task.isCancelled { discard([r.directory]); return }
@@ -298,6 +300,7 @@ struct FrameExtractionService {
 
     @concurrent                      // 不論專案的並行預設為何，都離開主執行緒
     func extract(_ video: SourceVideo, _ config: CaptureConfig, in parent: URL? = nil,
+                 onFrame: @Sendable (CapturedFrame) -> Void = { _ in },
                  onProgress: @MainActor @Sendable (Int) -> Void) async throws -> ExtractionResult {
         let times = CaptureTimes.times(config.mode, in: config.range)
         guard !times.isEmpty else { throw ExtractionError.invalidConfig }
@@ -424,11 +427,11 @@ struct PhotoLibraryStore {
 - 一律隱藏系統返回鍵；工具列「捨棄」以 `confirmationDialog` 確認後呼叫 `app.discardResult()`。
 - 成功 → `app.close(savedCount:)`，由 RootView 顯示「已將 n 張儲存到「照片」」；回到 Editor，影片保留。
 - `.denied` → 提示並提供前往設定；`.restricted` → 只說明裝置限制；`.failed` → 保留檔案，可重試。
-- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，已略過重複畫格」。
+- `failedCount > 0` 時頂部顯示「成功 X、失敗 Y」；`skippedCount > 0` 時顯示「共 X 張，重複的已略過」。
 
 ### 推薦畫格 `BestFrames`
 
-- 進入結果頁後在背景逐張分析（長邊降採樣到 1920 px），不擋瀏覽與儲存；離開結果頁即取消。全在裝置上進行。
+- 抽格時每存好一張就透過 `AsyncStream` 排入評分（從檔案讀，長邊降採樣到 1920 px），同時最多 2 張；抽格不等評分，沒評完的進結果頁後繼續，不擋瀏覽與儲存。全部評完才挑選。取消擷取或離開結果頁即停止。全在裝置上進行。
 - 分數為 Vision `VNDetectFaceCaptureQualityRequest` 中主角臉部的拍攝品質；沒有臉則不列入。主角是最清楚的臉（高度至少為最大臉的 1/3），不是最大的，避免選到前景模糊的人。臉寬至少 80 px 時再以 `VNDetectFaceLandmarksRequest` 量眼睛高寬比，兩眼都低於 0.12 視為閉眼，不列入。
 - 挑選：取分數中位數以上，由高到低，彼此至少相隔 0.5 秒，最多為張數的 1/5（至少 5 張）。
 - 推薦的畫格顯示星號，可切換「只看推薦」；不刪除、不自動勾選。
@@ -436,7 +439,7 @@ struct PhotoLibraryStore {
 
 ### 細抽附近畫格
 
-- 全螢幕按「細抽前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
+- 全螢幕按「截圖前後 0.5 秒」：以 `CaptureTimes.nearby` 取範圍（可超出原本選的區間，不超出影片），`.interval(1 / fps)` 逐格抽取；讀不到幀率時以 30 fps 計算。
 - 新畫格依時間插入結果，以時間去除重複，並解除「只看推薦」；不重新推薦。每一格只能細抽一次。
 - 檔案放在 `result.directory` 的子資料夾，捨棄時一起刪除。細抽中停用儲存；捨棄會取消細抽。
 
